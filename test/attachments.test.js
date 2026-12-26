@@ -1,10 +1,11 @@
-// The PDF a fax_line message may carry, and the refusal of one everywhere else.
+// The PDF and the logo a fax_line message may carry, and the refusal of them everywhere else.
 // Outbound fetches are stubbed and keep the exact bytes Forward Email would get;
 // anything unrecognised throws.
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { reportHtml, _resetReportThrottle } from '../src/index.js';
 import { renderShell } from '../src/shell.js';
+import { INLINE_LOGOS, LOGO_BYTES } from '../src/logos.js';
 
 class FakeKV {
   constructor(entries) {
@@ -258,5 +259,75 @@ test('the filename is reduced to plain ASCII, with no path, ending in .pdf', asy
     calls = [];
     assert.equal((await sendFax([file({ filename: given })])).status, 200);
     assert.equal(JSON.parse(calls[0].body).attachments[0].filename, sent, JSON.stringify(given.slice(0, 40)));
+  }
+});
+
+// ── the logo inside the email ──────────────────────────────────────────────
+
+const LOGO = {
+  filename: 'logo.png',
+  contentType: 'image/png',
+  contentDisposition: 'inline',
+  cid: 'logo@mailer.tgwab.us',
+  encoding: 'base64',
+  content: INLINE_LOGOS.get('fax_line'),
+};
+const images = (html) => html.match(/<img[^>]*>/g);
+const REMOTE_LOGO = '<img class="logo-image" width="48" height="48" style="border-radius: 100%;height: 48px;vertical-align: middle;width: 48px;" src="https://fax.example/icon-192.png" alt="Fax line">';
+const INLINE_LOGO = '<img width="26" height="26" style="border-radius: 6px;height: 26px;vertical-align: middle;width: 26px;" src="cid:logo@mailer.tgwab.us" alt="Fax line">';
+
+test('inline_logo: the logo goes as an inline image that the HTML shows by its cid', async () => {
+  const res = await post('/send/fax_line', { ...MAIL, inline_logo: true });
+  assert.deepEqual([res.status, await res.json()], [200, { sent: true, id: 'msg-1' }]);
+  assert.equal(calls[0].type, 'application/json');
+  const { attachments, html, ...mail } = JSON.parse(calls[0].body);
+  assert.deepEqual(attachments, [LOGO]);
+  assert.deepEqual(images(html), [INLINE_LOGO]);
+
+  // Nothing else about the email changes, and without the field it is the one it always was.
+  await post('/send/fax_line', MAIL);
+  const { html: without, ...before } = Object.fromEntries(new URLSearchParams(calls[1].body));
+  assert.deepEqual(images(without), [REMOTE_LOGO]);
+  assert.deepEqual(mail, before);
+  assert.equal(html, without.replace(REMOTE_LOGO, INLINE_LOGO));
+});
+
+test('inline_logo beside a PDF: both go, on every attempt', async () => {
+  answers = [503];
+  const res = await post('/send/fax_line', { ...MAIL, inline_logo: true, attachments: [file()] });
+  assert.deepEqual(await res.json(), { sent: true, id: null });
+  assert.deepEqual(JSON.parse(calls[0].body).attachments, [
+    LOGO,
+    { filename: 'fax.pdf', contentType: 'application/pdf', encoding: 'base64', content: file().content },
+  ]);
+  assert.deepEqual(calls[1], calls[0]);
+});
+
+test('every logo held here is a small PNG of 52 px', () => {
+  for (const [slug, content] of INLINE_LOGOS) {
+    const png = Buffer.from(content, 'base64');
+    assert.equal(png.toString('base64'), content, slug);
+    assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', slug);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [52, 52], slug);
+    assert.ok(png.length <= LOGO_BYTES, slug);
+  }
+});
+
+test('inline_logo is refused on any other product, and /contact sends none', async () => {
+  for (const inline_logo of [true, false, null, 'https://evil.example/x.png', { content: LOGO.content }]) {
+    await refused(await post('/send/other', { ...MAIL, inline_logo }), 400, 'inline_logo_not_allowed');
+  }
+  const form = { name: 'Jamie', email: 'jamie@example.com', message: 'Hello', turnstileToken: 'tok', inline_logo: true };
+  assert.equal((await post('/contact/fax_line', form, { headers: { Origin: 'https://fax.example' } })).status, 200);
+  assert.equal(calls[0].type, 'application/x-www-form-urlencoded');
+});
+
+test('inline_logo names no image, and goes only with message', async () => {
+  for (const inline_logo of [false, null, 1, 'true', 'https://evil.example/x.png', { content: LOGO.content }]) {
+    await refused(await post('/send/fax_line', { ...MAIL, inline_logo }), 400, 'bad_payload');
+  }
+  for (const other of [{ blocks: [{ type: 'text', body: 'x' }] }, { markdown: 'x' }, { brand_override: { html: 'x' } }]) {
+    const error = await refused(await post('/send/fax_line', { ...MAIL, inline_logo: true, ...other }), 400, 'bad_payload');
+    assert.match(error, /inline_logo/);
   }
 });

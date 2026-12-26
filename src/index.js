@@ -6,7 +6,8 @@
 //                           callers post {to?, reply_to?, name?, subject,
 //                           message} and nothing more — no SMTP hosts, no
 //                           credentials, no MIME assembly. A product in
-//                           ATTACHMENT_SLUGS may add one PDF.
+//                           ATTACHMENT_SLUGS may add one PDF, and one in
+//                           INLINE_LOGOS may have its logo sent in the email.
 //   POST /contact/:product  the shared contact-form endpoint every site uses
 //                           instead of rebuilding its own. Public, gated by
 //                           server-side Turnstile + an Origin allowlist, and
@@ -29,6 +30,7 @@ import { renderEmail as renderBlocks } from './template.js';
 import { renderEmail as renderMarkdownEmail, MarkdownError } from './email.js';
 import { iconBytes } from './icon.js';
 import { FIXTURE } from './fixture.js';
+import { INLINE_LOGOS } from './logos.js';
 import { prepareBrandOverride, selftestBrandOverride } from './sanitize.js';
 
 // `blocks` is capped so one caller cannot post an unbounded document; the
@@ -49,6 +51,8 @@ const ATTACHMENT_SLUGS = new Set(['fax_line']);
 const ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const ATTACHMENT_BASE64 = Math.ceil(ATTACHMENT_BYTES / 3) * 4;
 const ATTACHMENT_REQUEST = ATTACHMENT_BASE64 + 1024 * 1024;
+// What the HTML of an email calls the logo it carries. Unique within one message is enough.
+const LOGO_CID = 'logo@mailer.tgwab.us';
 
 export default {
   async fetch(request, env, ctx) {
@@ -328,6 +332,15 @@ async function handleSend(request, env, product, ctx, slug) {
   // `blocks`, which stays for callers already on it.
   const markdown = typeof b.markdown === 'string' ? b.markdown.slice(0, LIMITS.markdown) : null;
   const hasOverride = b.brand_override !== undefined;
+  let logo = null;
+  if (b.inline_logo !== undefined) {
+    logo = INLINE_LOGOS.get(slug);
+    if (!logo) return json({ error: 'this product has no inline logo', code: 'inline_logo_not_allowed' }, 400);
+    // Only the message lane's shell can show it.
+    if (b.inline_logo !== true || blocks || markdown || hasOverride) {
+      return json({ error: 'inline_logo must be true, and goes only with message', code: 'bad_payload' }, 400);
+    }
+  }
   if (!subject || (!message && !blocks && !markdown && !hasOverride)) {
     return json({ error: 'subject and one of message, markdown or blocks are required', code: 'bad_payload' }, 400);
   }
@@ -392,6 +405,7 @@ async function handleSend(request, env, product, ctx, slug) {
           heading: subject,
           preheader: subject,
           body: reportHtml(message),
+          logoCid: logo && LOGO_CID,
         }),
     // A text/plain alternative ships with every message: a missing text part hurts
     // deliverability and makes the mail unreadable in text-only clients and most
@@ -400,6 +414,7 @@ async function handleSend(request, env, product, ctx, slug) {
     text: rendered ? rendered.text : message,
     unsubscribe: product.unsubscribe_url,
     attachment,
+    logo,
     slug,
     lane: 'send',
     ctx,
@@ -657,9 +672,9 @@ function clean(v, max) {
 // left in place: a parameter that looks implemented is worse than an absent one.
 // A product that ever does send recurring non-transactional mail sets
 // `unsubscribe_url` in its KV projection and gets the footer link (see email.js).
-async function sendEmail(env, { from, to, replyTo, subject, html, text, attachment, slug, lane, ctx }) {
+async function sendEmail(env, { from, to, replyTo, subject, html, text, attachment, logo, slug, lane, ctx }) {
   const auth = 'Basic ' + btoa(env.FORWARDEMAIL_API_KEY + ':');
-  let withFile = null;
+  let withFiles = null;
   let lastError = '';
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -689,13 +704,13 @@ async function sendEmail(env, { from, to, replyTo, subject, html, text, attachme
       // unreadable in text-only clients and most watch notifications.
       if (text) form.set('text', text);
       // Built once: every attempt sends the same bytes.
-      if (attachment) withFile ??= jsonWithFile(Object.fromEntries(form), attachment);
+      if (attachment || logo) withFiles ??= jsonWithFiles(Object.fromEntries(form), attachment, logo);
       const res = await fetch('https://api.forwardemail.net/v1/emails', {
         method: 'POST',
-        headers: { Authorization: auth, 'Content-Type': withFile ? 'application/json' : 'application/x-www-form-urlencoded' },
-        body: withFile ?? form,
+        headers: { Authorization: auth, 'Content-Type': withFiles ? 'application/json' : 'application/x-www-form-urlencoded' },
+        body: withFiles ?? form,
       });
-      if (res.ok && withFile) {
+      if (res.ok && attachment) {
         // Forward Email's answer to a create quotes the whole message, file and
         // all. Reading it for the id would hold the file in memory twice more. The
         // catch is so that a sent message is never sent again.
@@ -728,20 +743,28 @@ async function sendEmail(env, { from, to, replyTo, subject, html, text, attachme
   return { ok: false };
 }
 
-// The same fields as the form, plus the file, as JSON: `attachments` is an Array of
+// The same fields as the form, plus the file and the logo, as JSON: `attachments` is an Array of
 // Nodemailer attachment objects, which a flat form cannot carry.
 //   https://forwardemail.net/en/email-api#create-outbound-smtp-email
 //   https://nodemailer.com/message/attachments (filename, content, encoding, contentType)
+// The logo has a `cid` too, by which the HTML shows it. Nodemailer puts such an image beside the
+// HTML, in a multipart/related, and not among the attached files:
+//   https://nodemailer.com/message/embedded-images
 // A message may be 50 MB there, attachments included:
 //   https://forwardemail.net/en/faq#what-is-the-max-email-size-limit
 // A Blob of the pieces, not one long string: a single non-Latin-1 character in the
 // subject would make that string two bytes a character. The base64 was checked, so
-// it needs no escaping, and `content` is last so that it can go in between.
-function jsonWithFile(fields, { filename, content }) {
-  const attachments = [{ filename, contentType: 'application/pdf', encoding: 'base64', content: '' }];
+// it needs no escaping, and its `content` is last so that it can go in between.
+function jsonWithFiles(fields, file, logo) {
+  const attachments = [];
+  if (logo) {
+    attachments.push({ filename: 'logo.png', contentType: 'image/png', contentDisposition: 'inline', cid: LOGO_CID, encoding: 'base64', content: logo });
+  }
+  if (!file) return JSON.stringify({ ...fields, attachments });
+  attachments.push({ filename: file.filename, contentType: 'application/pdf', encoding: 'base64', content: '' });
   const shell = JSON.stringify({ ...fields, attachments });
   const end = '"}]}';
-  return new Blob([shell.slice(0, -end.length), content, end]);
+  return new Blob([shell.slice(0, -end.length), file.content, end]);
 }
 
 // Best-effort, per-isolate throttle. /contact is public, so an upstream outage
