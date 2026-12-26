@@ -458,8 +458,8 @@ test('shell logo honors the projection icon_url override', () => {
   const plain = renderShell(base, args);
   assert.ok(plain.includes('src="https://thompsonblack.us/icon-192.png"'));
   const overridden = renderShell(
-    { ...base, icon_url: 'https://mailer.thompsonblack.us/icon-192.png' }, args);
-  assert.ok(overridden.includes('src="https://mailer.thompsonblack.us/icon-192.png"'));
+    { ...base, icon_url: 'https://mailer.tgwab.us/icon-192.png' }, args);
+  assert.ok(overridden.includes('src="https://mailer.tgwab.us/icon-192.png"'));
 });
 
 // --- outbound send failures are reported, not merely console.error'd ---------
@@ -473,7 +473,7 @@ function withNotify(env, calls) {
     }
     return inner(url, opts);
   };
-  return { ...env, NOTIFY_URL: 'https://notify.thompsonblack.us', NOTIFY_TOKEN: 'tok' };
+  return { ...env, NOTIFY_URL: 'https://notify.tgwab.us', NOTIFY_TOKEN: 'tok' };
 }
 
 const sendReq = (env) =>
@@ -523,7 +523,7 @@ test('repeat failures are throttled so an upstream outage cannot flood the chann
 
 test('herald being unreachable never turns a send failure into an exception', async () => {
   emailResponse = { ok: false, status: 500 };
-  const env = { ...makeEnv(), NOTIFY_URL: 'https://notify.thompsonblack.us', NOTIFY_TOKEN: 'tok' };
+  const env = { ...makeEnv(), NOTIFY_URL: 'https://notify.tgwab.us', NOTIFY_TOKEN: 'tok' };
   const inner = globalThis.fetch;
   globalThis.fetch = async (url, opts) => {
     if (String(url).includes('/notify/')) throw new Error('herald is down');
