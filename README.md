@@ -9,7 +9,7 @@ One tiny Cloudflare Worker, zero runtime dependencies, two jobs:
   Authenticated callers (`X-Send-Token` or `Authorization: Bearer`) post
   `{to?, reply_to?, name?, subject, message}` and nothing more — no SMTP
   hosts, no credentials, no MIME assembly. Delivery via the ForwardEmail REST
-  API with a 3-attempt retry.
+  API with a 3-attempt retry. One product may add [a PDF](#pdf-attachment-fax_line-only).
 - **`POST /contact/:product`** — the shared contact-form endpoint every site
   uses instead of rebuilding its own. Public, but gated by a per-product
   **Origin allowlist first**, then **server-side Cloudflare Turnstile**;
@@ -74,9 +74,40 @@ send its own fully assembled document instead of the house layout:
   unchanged. `GET /selftest` reruns every sanitizer fixture on the deployed
   runtime's parser.
 
+## PDF attachment (`fax_line` only)
+
+`POST /send/fax_line` may carry one PDF beside the usual fields:
+
+```json
+{ "subject": "Fax delivered",
+  "to": "user@example.com",
+  "message": "Your fax was delivered.",
+  "attachments": [{ "filename": "fax.pdf", "content": "JVBERi0x…", "content_type": "application/pdf" }] }
+```
+
+- Which products may is a list in `src/index.js` (`ATTACHMENT_SLUGS`), off for
+  every product not on it. Neither the request nor the registry can turn it on.
+  On any other product, and on every `/contact` form, an `attachments` key is
+  `400 attachments_not_allowed`, even when its list is empty.
+- `attachments` is a list of at most one file; an empty list is the same as none.
+  A file is those three fields, all required, and any other field is refused.
+- `content` is base64 with padding and no line breaks or `data:` prefix. The file
+  must start with `%PDF-`, and `content_type` must be exactly `application/pdf`.
+- The file may be 10 MB (10,485,760 bytes) once decoded, and the whole request
+  1 MB more than that file's base64. Over either is `413 attachment_too_large`.
+  Anything else wrong with the list is `400 bad_attachment`. Nothing is sent in
+  either case.
+- The recipient sees a cleaned filename: the last part of any path, in plain
+  ASCII, ending in `.pdf`, or `attachment.pdf` if nothing is left.
+- A message with a file goes to Forward Email as JSON rather than as a form, and
+  the same bytes go on every attempt. Its answer is `{"sent": true, "id": null}`:
+  Forward Email's own answer quotes the whole file, so it is not read.
+- Nothing about the file is logged, its name and size included.
+
 Errors use the platform envelope `{error, code}` with machine-readable codes
-(`unauthorized`, `unknown_product`, `bad_payload`, `turnstile_failed`,
-`origin_denied`, `email_upstream_failed`, `not_found`).
+(`unauthorized`, `unknown_product`, `bad_payload`, `attachments_not_allowed`,
+`bad_attachment`, `attachment_too_large`, `turnstile_failed`, `origin_denied`,
+`email_upstream_failed`, `not_found`).
 
 ## Admin directory (service binding, read-only)
 

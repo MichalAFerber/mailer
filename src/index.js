@@ -5,7 +5,8 @@
 //   POST /send/:product     the dead-simple programmatic email API. Auth'd
 //                           callers post {to?, reply_to?, name?, subject,
 //                           message} and nothing more — no SMTP hosts, no
-//                           credentials, no MIME assembly.
+//                           credentials, no MIME assembly. A product in
+//                           ATTACHMENT_SLUGS may add one PDF.
 //   POST /contact/:product  the shared contact-form endpoint every site uses
 //                           instead of rebuilding its own. Public, gated by
 //                           server-side Turnstile + an Origin allowlist, and
@@ -37,6 +38,17 @@ import { prepareBrandOverride, selftestBrandOverride } from './sanitize.js';
 // and signoffs. Both clamp; neither rejects.
 const LIMITS = { name: 100, email: 254, subject: 150, sendSubject: 300, message: 5000, blocks: 200, markdown: 40000 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// The products that may attach a PDF on /send. Off for every other product, and
+// in the worker rather than a KV field for the reason INTERNAL_SLUGS gives below:
+// adding one takes a reviewed change here, never a registry edit.
+const ATTACHMENT_SLUGS = new Set(['fax_line']);
+// 10 MB of file, the length of its base64, and the most a request carrying it may
+// weigh: 1 MB of room for the other fields. The base64 is held in memory, and an
+// isolate has 128 MB.
+const ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const ATTACHMENT_BASE64 = Math.ceil(ATTACHMENT_BYTES / 3) * 4;
+const ATTACHMENT_REQUEST = ATTACHMENT_BASE64 + 1024 * 1024;
 
 export default {
   async fetch(request, env, ctx) {
@@ -287,12 +299,23 @@ async function handleSend(request, env, product, ctx, slug) {
   if (!(await sendAuthed(env, product, token))) {
     return json({ error: 'unauthorized', code: 'unauthorized' }, 401);
   }
+  // Refused before it is read, so a huge request never reaches memory.
+  if (ATTACHMENT_SLUGS.has(slug) && Number(request.headers.get('Content-Length')) > ATTACHMENT_REQUEST) {
+    return json({ error: 'the request is too large for a 10 MB attachment', code: 'attachment_too_large' }, 413);
+  }
 
   let b;
   try {
     b = await request.json();
   } catch (e) {
     return json({ error: 'bad payload: ' + e.message, code: 'bad_payload' }, 400);
+  }
+  let attachment = null;
+  if (b.attachments !== undefined) {
+    if (!ATTACHMENT_SLUGS.has(slug)) return attachmentsNotAllowed();
+    const checked = checkAttachments(b.attachments);
+    if (checked.error) return json({ error: checked.error, code: checked.code }, checked.status);
+    attachment = checked.attachment;
   }
   const subject = clean(b.subject, LIMITS.sendSubject);
   const message = String(b.message ?? '').slice(0, LIMITS.message);
@@ -376,6 +399,7 @@ async function handleSend(request, env, product, ctx, slug) {
     // is its own text part.
     text: rendered ? rendered.text : message,
     unsubscribe: product.unsubscribe_url,
+    attachment,
     slug,
     lane: 'send',
     ctx,
@@ -384,6 +408,52 @@ async function handleSend(request, env, product, ctx, slug) {
     return json({ error: 'email upstream failed', code: 'email_upstream_failed' }, 502);
   }
   return json({ sent: true, id: sent.id ?? null }, 200);
+}
+
+// Refused by name on every product but those above, /contact included: a caller
+// whose file was quietly dropped would believe it had been sent.
+function attachmentsNotAllowed(origin) {
+  return json({ error: 'this product cannot send attachments', code: 'attachments_not_allowed' }, 400, origin);
+}
+
+const ATTACHMENT_FIELDS = ['filename', 'content', 'content_type'];
+
+// At most one PDF, checked without decoding it: a decoded copy would be another
+// 10 MB. Returns { attachment } (null for an empty list) or an error to answer with.
+// No error quotes the file or its name.
+function checkAttachments(list) {
+  const bad = (error) => ({ error, code: 'bad_attachment', status: 400 });
+  if (!Array.isArray(list) || list.length > 1) return bad('attachments must be a list of at most one file');
+  if (!list.length) return { attachment: null };
+  const [file] = list;
+  if (!file || typeof file !== 'object' || Object.keys(file).some((k) => !ATTACHMENT_FIELDS.includes(k))) {
+    return bad('an attachment is {filename, content, content_type} and nothing more');
+  }
+  const { filename, content, content_type: type } = file;
+  if (typeof filename !== 'string' || !filename) return bad('attachment filename is required');
+  if (type !== 'application/pdf') return bad('attachment content_type must be application/pdf');
+  if (typeof content !== 'string' || !content) return bad('attachment content is required');
+
+  const padding = content.endsWith('==') ? 2 : content.endsWith('=') ? 1 : 0;
+  if (content.length > ATTACHMENT_BASE64 || (content.length / 4) * 3 - padding > ATTACHMENT_BYTES) {
+    return { error: 'the attachment is over 10 MB', code: 'attachment_too_large', status: 413 };
+  }
+  // A search for one wrong character, not a match of the whole: it cannot backtrack.
+  if (content.length % 4 || /[^A-Za-z0-9+/]/.test(content.slice(0, content.length - padding))) {
+    return bad('attachment content must be base64, with padding and no line breaks');
+  }
+  if (!atob(content.slice(0, 8)).startsWith('%PDF-')) return bad('the attachment is not a PDF');
+  return { attachment: { filename: pdfName(filename), content } };
+}
+
+// The last part of any path, in plain ASCII, ending in one .pdf.
+function pdfName(name) {
+  const stem = name.slice(0, 1000).normalize('NFKD').split(/[\\/]/).pop()
+    .replace(/[^A-Za-z0-9 ._()-]/g, '')
+    .replace(/\.pdf$/i, '')
+    .slice(0, 100)
+    .replace(/^[. ]+|[. ]+$/g, '');
+  return `${stem || 'attachment'}.pdf`;
 }
 
 async function sendAuthed(env, product, token) {
@@ -415,6 +485,8 @@ async function handleContact(request, env, product, ctx, slug) {
   if (!(await turnstileOk(env, turnstileToken, request, product))) {
     return json({ error: 'turnstile verification failed', code: 'turnstile_failed' }, 403, origin);
   }
+
+  if (b.attachments !== undefined) return attachmentsNotAllowed(origin);
 
   const name = clean(b.name, LIMITS.name);
   const email = clean(b.email, LIMITS.email);
@@ -585,8 +657,9 @@ function clean(v, max) {
 // left in place: a parameter that looks implemented is worse than an absent one.
 // A product that ever does send recurring non-transactional mail sets
 // `unsubscribe_url` in its KV projection and gets the footer link (see email.js).
-async function sendEmail(env, { from, to, replyTo, subject, html, text, slug, lane, ctx }) {
+async function sendEmail(env, { from, to, replyTo, subject, html, text, attachment, slug, lane, ctx }) {
   const auth = 'Basic ' + btoa(env.FORWARDEMAIL_API_KEY + ':');
+  let withFile = null;
   let lastError = '';
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
@@ -615,11 +688,20 @@ async function sendEmail(env, { from, to, replyTo, subject, html, text, slug, la
       // message". A missing text part hurts deliverability and leaves the message
       // unreadable in text-only clients and most watch notifications.
       if (text) form.set('text', text);
+      // Built once: every attempt sends the same bytes.
+      if (attachment) withFile ??= jsonWithFile(Object.fromEntries(form), attachment);
       const res = await fetch('https://api.forwardemail.net/v1/emails', {
         method: 'POST',
-        headers: { Authorization: auth, 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: form,
+        headers: { Authorization: auth, 'Content-Type': withFile ? 'application/json' : 'application/x-www-form-urlencoded' },
+        body: withFile ?? form,
       });
+      if (res.ok && withFile) {
+        // Forward Email's answer to a create quotes the whole message, file and
+        // all. Reading it for the id would hold the file in memory twice more. The
+        // catch is so that a sent message is never sent again.
+        await res.body?.cancel().catch(() => {});
+        return { ok: true };
+      }
       if (res.ok) {
         const body = await res.json().catch(() => ({}));
         return { ok: true, id: body.id };
@@ -644,6 +726,22 @@ async function sendEmail(env, { from, to, replyTo, subject, html, text, slug, la
   const report = reportSendFailure(env, { slug, lane, to, subject, reason: lastError });
   if (ctx && ctx.waitUntil) ctx.waitUntil(report); else await report;
   return { ok: false };
+}
+
+// The same fields as the form, plus the file, as JSON: `attachments` is an Array of
+// Nodemailer attachment objects, which a flat form cannot carry.
+//   https://forwardemail.net/en/email-api#create-outbound-smtp-email
+//   https://nodemailer.com/message/attachments (filename, content, encoding, contentType)
+// A message may be 50 MB there, attachments included:
+//   https://forwardemail.net/en/faq#what-is-the-max-email-size-limit
+// A Blob of the pieces, not one long string: a single non-Latin-1 character in the
+// subject would make that string two bytes a character. The base64 was checked, so
+// it needs no escaping, and `content` is last so that it can go in between.
+function jsonWithFile(fields, { filename, content }) {
+  const attachments = [{ filename, contentType: 'application/pdf', encoding: 'base64', content: '' }];
+  const shell = JSON.stringify({ ...fields, attachments });
+  const end = '"}]}';
+  return new Blob([shell.slice(0, -end.length), content, end]);
 }
 
 // Best-effort, per-isolate throttle. /contact is public, so an upstream outage
