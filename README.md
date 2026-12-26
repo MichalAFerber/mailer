@@ -9,7 +9,8 @@ One tiny Cloudflare Worker, zero runtime dependencies, two jobs:
   Authenticated callers (`X-Send-Token` or `Authorization: Bearer`) post
   `{to?, reply_to?, name?, subject, message}` and nothing more — no SMTP
   hosts, no credentials, no MIME assembly. Delivery via the ForwardEmail REST
-  API with a 3-attempt retry. One product may add [a PDF](#pdf-attachment-fax_line-only).
+  API with a 3-attempt retry. One product may add [a PDF](#pdf-attachment-fax_line-only)
+  and [its logo](#logo-inside-the-email-fax_line-only).
 - **`POST /contact/:product`** — the shared contact-form endpoint every site
   uses instead of rebuilding its own. Public, but gated by a per-product
   **Origin allowlist first**, then **server-side Cloudflare Turnstile**;
@@ -104,9 +105,23 @@ send its own fully assembled document instead of the house layout:
   Forward Email's own answer quotes the whole file, so it is not read.
 - Nothing about the file is logged, its name and size included.
 
+## Logo inside the email (`fax_line` only)
+
+`POST /send/fax_line` may carry `"inline_logo": true`. The logo then goes inside the email, where a
+client can show it without loading anything from the web, and it is drawn at 26 px with 6 px corners,
+as in the block and markdown lanes. Without the field the email is what it always was: a 48 px round
+logo from the product's own site.
+
+- The images are in `src/logos.js`, by product. Neither the request nor the registry can name one. On
+  any other product the key is `400 inline_logo_not_allowed`, whatever it holds.
+- It goes only with `message`. Beside `blocks`, `markdown`, or `brand_override`, or with any value but
+  `true`, it is `400 bad_payload`.
+- Such an email goes to Forward Email as JSON, with the logo as an attachment that has a `cid`. That
+  makes it part of the HTML (`multipart/related`, `Content-Disposition: inline`), not an attached file.
+
 Errors use the platform envelope `{error, code}` with machine-readable codes
 (`unauthorized`, `unknown_product`, `bad_payload`, `attachments_not_allowed`,
-`bad_attachment`, `attachment_too_large`, `turnstile_failed`, `origin_denied`,
+`bad_attachment`, `attachment_too_large`, `inline_logo_not_allowed`, `turnstile_failed`, `origin_denied`,
 `email_upstream_failed`, `not_found`).
 
 ## Admin directory (service binding, read-only)

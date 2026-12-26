@@ -10,15 +10,21 @@
 // 301s to the LLC site, so the mailer serves its own mark). Clients that block
 // images show the product-name alt text — the wordmark cell carries the name
 // regardless.
+//
+// With `logoCid` the logo is instead the image the message carries under that Content-ID, at the
+// size src/template.js draws it. It has no `logo-image` class, which would make it 32px on a phone.
 import { escapeHtml } from './index.js';
 
 const POSTAL_ADDRESS = 'ThompsonBlack LLC, PO Box 3071, Florence SC 29502';
 
-export function renderShell(product, { heading, preheader, body }) {
+export function renderShell(product, { heading, preheader, body, logoCid }) {
   const name = escapeHtml(product.name);
   const domain = escapeHtml(product.domain);
   const sender = escapeHtml(product.from_addr);
   const icon = escapeHtml(product.icon_url || `https://${product.domain}/icon-192.png`);
+  const logo = logoCid
+    ? `<img width="26" height="26" style="border-radius: 6px;height: 26px;vertical-align: middle;width: 26px;" src="cid:${escapeHtml(logoCid)}" alt="${name}">`
+    : `<img class="logo-image" width="48" height="48" style="border-radius: 100%;height: 48px;vertical-align: middle;width: 48px;" src="${icon}" alt="${name}">`;
   const head = escapeHtml(heading);
   const pre = escapeHtml(preheader);
   return `<!DOCTYPE html PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
@@ -55,7 +61,7 @@ td.spacer-major { line-height: 16px !important; }
 <td class="header" style="padding: 40px 0 40px 0;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0">
 <tr>
-<td><img class="logo-image" width="48" height="48" style="border-radius: 100%;height: 48px;vertical-align: middle;width: 48px;" src="${icon}" alt="${name}"></td>
+<td>${logo}</td>
 <td class="logo-text" style="font-size: 24px;font-weight: bold;padding-left: 8px;color: #222222;">${name}</td>
 </tr>
 </table>
