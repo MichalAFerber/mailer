@@ -1,6 +1,6 @@
 // mailer — the outbound email worker for the herald platform.
 //
-// Two jobs, one tiny worker, zero runtime dependencies:
+// Three jobs, one tiny worker, zero runtime dependencies:
 //
 //   POST /send/:product     the dead-simple programmatic email API. Auth'd
 //                           callers post {to?, reply_to?, name?, subject,
@@ -12,6 +12,9 @@
 //                           server-side Turnstile + an Origin allowlist, and
 //                           it emits the house contact format (DEV-STANDARDS
 //                           §6) byte for byte.
+//   POST /removed/:product  what someone answered when they removed a browser
+//                           extension and its site asked why. The same two gates
+//                           as /contact, and then a binding: it sends no mail.
 //   GET  /health
 //
 // Per-product config comes from the PRODUCTS KV projection (written by
@@ -50,6 +53,12 @@ const ATTACHMENT_SLUGS = new Set(['fax_line']);
 const ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const ATTACHMENT_BASE64 = Math.ceil(ATTACHMENT_BYTES / 3) * 4;
 const ATTACHMENT_REQUEST = ATTACHMENT_BASE64 + 1024 * 1024;
+// The browser extensions whose sites ask why, and the answers the page offers, by code.
+// In the worker for the reason INTERNAL_SLUGS gives below. The Worker behind the REMOVALS
+// binding holds the same two lists, and checks again.
+const REMOVAL_SLUGS = new Set(['capturewizard', 'copywizard', 'bookmarkwizard', 'resizewizard', 'mykk']);
+const REMOVAL_ANSWERS = new Set(['not_needed', 'not_working', 'missing_feature', 'hard_to_use', 'too_paid', 'other']);
+const REMOVAL_COMMENT = 500;
 // What the HTML of an email calls the logo it carries. Unique within one message is enough.
 const LOGO_CID = 'logo@mailer.tgwab.us';
 const LOGO_URL = `cid:${LOGO_CID}`;
@@ -193,14 +202,14 @@ export default {
       });
     }
 
-    const m = path.match(/^\/(send|contact)\/([a-z0-9_]+)$/i);
+    const m = path.match(/^\/(send|contact|removed)\/([a-z0-9_]+)$/i);
     if (!m) return json({ error: 'not found', code: 'not_found' }, 404);
     const kind = m[1].toLowerCase();
     const slug = m[2].toLowerCase();
 
-    const product = await getProduct(env, slug);
+    const product = kind === 'removed' && !REMOVAL_SLUGS.has(slug) ? null : await getProduct(env, slug);
 
-    if (kind === 'contact' && request.method === 'OPTIONS') {
+    if (kind !== 'send' && request.method === 'OPTIONS') {
       // CORS preflight: only allowlisted origins get an answer.
       const origin = request.headers.get('Origin');
       if (!product || !originAllowed(product, origin)) {
@@ -212,6 +221,7 @@ export default {
     if (request.method !== 'POST') return json({ error: 'not found', code: 'not_found' }, 404);
     if (!product) return json({ error: `unknown product '${slug}'`, code: 'unknown_product' }, 404);
 
+    if (kind === 'removed') return handleRemoved(request, env, product, slug);
     return kind === 'send'
       ? handleSend(request, env, product, ctx, slug)
       : handleContact(request, env, product, ctx, slug);
@@ -537,6 +547,38 @@ async function handleContact(request, env, product, ctx, slug) {
   return json({ sent: true }, 200, origin);
 }
 
+// ------------------------------------------------------------- /removed ----
+
+// The privacy pages say what this keeps: the answer, the comment, the product, and the date, and nothing
+// about who sent it. So the visitor's IP address goes nowhere from here, siteverify included (it is optional
+// there), nothing typed is logged, and no mail is sent. The answer goes over a service binding whose one
+// method can add an answer and cannot read one, so this public Worker still holds no database.
+async function handleRemoved(request, env, product, slug) {
+  const origin = request.headers.get('Origin');
+  if (!originAllowed(product, origin)) {
+    return json({ error: 'origin not allowed', code: 'origin_denied' }, 403);
+  }
+
+  const b = await request.json().catch(() => null);
+  const comment = b?.comment ?? '';
+  if (!REMOVAL_ANSWERS.has(b?.answer) || typeof comment !== 'string' || comment.length > REMOVAL_COMMENT) {
+    return json({ error: `an answer from the list, and a comment of at most ${REMOVAL_COMMENT} characters`, code: 'bad_payload' }, 400, origin);
+  }
+  if (!(await turnstileOk(env, b.turnstileToken, null, product))) {
+    return json({ error: 'turnstile verification failed', code: 'turnstile_failed' }, 403, origin);
+  }
+
+  let kept;
+  try {
+    kept = await env.REMOVALS.add({ product: slug, answer: b.answer, comment });
+  } catch (e) {
+    console.error('removal answer not saved:', e.name);
+  }
+  return kept?.saved === true
+    ? json({ saved: true }, 200, origin)
+    : json({ error: 'the answer was not saved', code: 'not_saved' }, 503, origin);
+}
+
 function originAllowed(product, origin) {
   if (!origin) return false;
   return Array.isArray(product.allowed_origins) && product.allowed_origins.includes(origin);
@@ -558,6 +600,7 @@ function turnstileSecret(env, product) {
   return env.TURNSTILE_SECRET || null;
 }
 
+// `request` is there for the visitor's IP address, which siteverify can take. /removed passes null.
 async function turnstileOk(env, token, request, product) {
   const secret = turnstileSecret(env, product);
   if (!secret || !token) return false;
@@ -565,7 +608,7 @@ async function turnstileOk(env, token, request, product) {
     const form = new FormData();
     form.set('secret', secret);
     form.set('response', token);
-    const ip = request.headers.get('CF-Connecting-IP');
+    const ip = request?.headers.get('CF-Connecting-IP');
     if (ip) form.set('remoteip', ip);
     const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
