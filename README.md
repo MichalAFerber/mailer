@@ -9,8 +9,7 @@ One tiny Cloudflare Worker, zero runtime dependencies, two jobs:
   Authenticated callers (`X-Send-Token` or `Authorization: Bearer`) post
   `{to?, reply_to?, name?, subject, message}` and nothing more — no SMTP
   hosts, no credentials, no MIME assembly. Delivery via the ForwardEmail REST
-  API with a 3-attempt retry. One product may add [a PDF](#pdf-attachment-fax_line-only)
-  and [its logo](#logo-inside-the-email-fax_line-only).
+  API with a 3-attempt retry. One product may add [a PDF](#pdf-attachment-fax_line-only).
 - **`POST /contact/:product`** — the shared contact-form endpoint every site
   uses instead of rebuilding its own. Public, but gated by a per-product
   **Origin allowlist first**, then **server-side Cloudflare Turnstile**;
@@ -105,23 +104,26 @@ send its own fully assembled document instead of the house layout:
   Forward Email's own answer quotes the whole file, so it is not read.
 - Nothing about the file is logged, its name and size included.
 
-## Logo inside the email (`fax_line` only)
+## Logo inside the email
 
-`POST /send/fax_line` may carry `"inline_logo": true`. The logo then goes inside the email, where a
-client can show it without loading anything from the web, and it is drawn at 26 px with 6 px corners,
-as in the block and markdown lanes. Without the field the email is what it always was: a 48 px round
-logo from the product's own site.
+A product with a logo in `src/logos.js` has it inside every email it sends, from `/send` and
+`/contact` alike, where a client can show it without loading anything from the web. It is drawn at
+26 px with 6 px corners in every lane. No caller asks for it, and neither the request nor the
+registry can name an image. A product not in that file gets the logo on the web, as before: its
+`icon_url`, or its own site's `/icon-192.png`.
 
-- The images are in `src/logos.js`, by product. Neither the request nor the registry can name one. On
-  any other product the key is `400 inline_logo_not_allowed`, whatever it holds.
-- It goes only with `message`. Beside `blocks`, `markdown`, or `brand_override`, or with any value but
-  `true`, it is `400 bad_payload`.
 - Such an email goes to Forward Email as JSON, with the logo as an attachment that has a `cid`. That
   makes it part of the HTML (`multipart/related`, `Content-Disposition: inline`), not an attached file.
+- An email whose HTML shows no logo carries none: internal mail (`ops`) in the markdown layout, and
+  every brand override.
+- `inline_logo`, which `/send/fax_line` once needed, is no longer read. Any value is accepted, and none
+  changes the email.
+- To add or change one, put a PNG of 52 px and at most 10 KB there, as base64. The registry's `icon_url`
+  and the site's icon no longer reach the email of a product that has one.
 
 Errors use the platform envelope `{error, code}` with machine-readable codes
 (`unauthorized`, `unknown_product`, `bad_payload`, `attachments_not_allowed`,
-`bad_attachment`, `attachment_too_large`, `inline_logo_not_allowed`, `turnstile_failed`, `origin_denied`,
+`bad_attachment`, `attachment_too_large`, `turnstile_failed`, `origin_denied`,
 `email_upstream_failed`, `not_found`).
 
 ## Admin directory (service binding, read-only)
