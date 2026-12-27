@@ -79,6 +79,9 @@ function safeHref(href) {
   return /^https:\/\//i.test(h) ? esc(h) : '#';
 }
 
+/** The logo may also be one the message carries, by its Content-ID. A link never may. */
+const logoSrc = (url) => (/^cid:/.test(url) ? esc(url) : safeHref(url));
+
 const pillHtml = (p) => {
   const c = PILL[p.status] || PILL.neutral;
   return `<span class="mono" style="font-family:${MONO_S};display:inline-block;padding:3px 9px;` +
@@ -365,7 +368,7 @@ export function renderEmail(doc) {
   <tr><td class="head-pad" style="padding:0 37px 18px 37px;">
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
       <td align="left" valign="middle">
-        <img src="${safeHref(brand.logoUrl)}" width="26" height="26" alt="${esc(brand.name)}"
+        <img src="${logoSrc(brand.logoUrl)}" width="26" height="26" alt="${esc(brand.name)}"
              style="width:26px;height:26px;border-radius:6px;vertical-align:middle;">
         <span class="mono ink" style="font-family:${MONO};font-size:14px;font-weight:700;letter-spacing:-.2px;color:${T.ink};vertical-align:middle;padding-left:9px;">
           ${esc(brand.name)}<span style="color:${esc(brand.accent)};">.</span>
