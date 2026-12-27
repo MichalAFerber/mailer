@@ -36,7 +36,7 @@ invocation_logs = false
 [vars]
 # Where the mailer reports its OWN send failures. It holds a `notify`-scoped
 # ingest token and nothing else.
-NOTIFY_URL = "https://notify.thompsonblack.us"
+NOTIFY_URL = "https://notify.tgwab.us"
 
 [[kv_namespaces]]
 binding = "PRODUCTS"

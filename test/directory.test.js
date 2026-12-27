@@ -966,8 +966,8 @@ test('webhookShape: a host and at most a route name cross, never the URL', () =>
   const hook = (host, path) => ({ kind: 'webhook', host, path });
   const cases = [
     // herald's two webhooks, which are the reason for the rule.
-    ['https://notify.thompsonblack.us/bounce/s3cr3t', hook('notify.thompsonblack.us', '/bounce/[redacted]')],
-    ['https://notify.thompsonblack.us/email-in/s3cr3t', hook('notify.thompsonblack.us', '/email-in/[redacted]')],
+    ['https://notify.tgwab.us/bounce/s3cr3t', hook('notify.tgwab.us', '/bounce/[redacted]')],
+    ['https://notify.tgwab.us/email-in/s3cr3t', hook('notify.tgwab.us', '/email-in/[redacted]')],
     ['https://h.example.invalid/bounce/s3cr3t?token=s3cr3t#s3cr3t', hook('h.example.invalid', '/bounce/[redacted]')],
     ['https://h.example.invalid/api/webhooks/123/s3cr3t', hook('h.example.invalid', '/api/[redacted]')],
     ['https://h.example.invalid/bounce//s3cr3t', hook('h.example.invalid', '/bounce/[redacted]')],
@@ -1139,7 +1139,7 @@ const HEADERS = {
 };
 const QUERY = '?entrypoint=AdminDirectory&binding=1&method=feDomains&domain=example.com';
 const HOSTS = [
-  'mailer.thompsonblack.us', 'admin.tgwab.us', 'mailer.internal', 'tgwab-admin', 'mailer', 'admindirectory',
+  'mailer.tgwab.us', 'admin.tgwab.us', 'mailer.internal', 'tgwab-admin', 'mailer', 'admindirectory',
   'localhost', '127.0.0.1',
 ];
 
@@ -1185,7 +1185,7 @@ test('a directory name in the slug position is an unknown product, and lists not
   for (const kind of ['send', 'contact']) {
     for (const slug of slugs) {
       for (const [method, status, code] of [['GET', 404, 'not_found'], ['POST', 404, 'unknown_product']]) {
-        const res = await worker.fetch(publicRequest('mailer.thompsonblack.us', `/${kind}/${slug}${QUERY}`, method, HEADERS), s.env, s.ctx);
+        const res = await worker.fetch(publicRequest('mailer.tgwab.us', `/${kind}/${slug}${QUERY}`, method, HEADERS), s.env, s.ctx);
         assert.equal(res.status, status, `${method} /${kind}/${slug}`);
         assert.equal((await res.json()).code, code, `${method} /${kind}/${slug}`);
       }

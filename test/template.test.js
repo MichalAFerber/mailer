@@ -15,7 +15,7 @@ import { renderEmail, renderText, esc } from '../src/template.js';
 
 const brand = {
   name: 'ops',
-  logoUrl: 'https://mailer.thompsonblack.us/icon-192.png',
+  logoUrl: 'https://mailer.tgwab.us/icon-192.png',
   accent: '#a8322a',
   footerNotice: 'Sent by ops in response to a scheduled job on thompsonblack.us.',
   footerLegal: 'ThompsonBlack LLC · PO Box 3071, Florence SC 29502',
@@ -79,7 +79,7 @@ test('the card table is border-separate so its radius and border agree', () => {
 test('makes no external request except the logo', () => {
   const { html } = renderEmail(doc());
   const urls = [...html.matchAll(/(?:src|href)="(https?:[^"]+)"/g)].map((m) => m[1]);
-  const external = urls.filter((u) => !u.startsWith('https://mailer.thompsonblack.us/'));
+  const external = urls.filter((u) => !u.startsWith('https://mailer.tgwab.us/'));
   // Links the user clicks are fine; what must not appear is a fetched subresource.
   const fetched = [...html.matchAll(/src="(https?:[^"]+)"/g)].map((m) => m[1]);
   assert.equal(fetched.length, 1, `expected exactly one fetched asset, got ${fetched.length}`);

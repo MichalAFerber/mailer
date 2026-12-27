@@ -107,7 +107,7 @@ jobs:
       # step adds no secret to CI and cannot email anyone on a merge.
       - name: Smoke test the deployed worker
         run: |
-          URL=https://mailer.thompsonblack.us/selftest
+          URL=https://mailer.tgwab.us/selftest
           # Retry until the ASSERTIONS pass, not merely until something answers 200.
           # A deploy propagates for a few seconds, so the first 200 can still be the
           # PREVIOUS version. That is exactly how this step failed on the deploy that

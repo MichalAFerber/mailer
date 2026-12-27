@@ -3,9 +3,9 @@
 export const FIXTURE = {
   brand: {
     name: 'ops',
-    logoUrl: 'https://mailer.thompsonblack.us/icon-192.png',
+    logoUrl: 'https://mailer.tgwab.us/icon-192.png',
     accent: '#a8322a',
-    footerNotice: 'Sent by ops from noreply@thompsonblack.us. Add that address to your contacts so this keeps landing in the inbox.',
+    footerNotice: 'Sent by ops from noreply@tgwab.us. Add that address to your contacts so this keeps landing in the inbox.',
     footerPostal: 'ThompsonBlack LLC · PO Box 3071, Florence SC 29502',
   },
   subject: 'Backup audit — Wasabi offsite is stale',
@@ -36,6 +36,6 @@ Both hosts are on the same nightly cron. Fleet-wide failure is more likely than 
 journalctl -u backup-offsite.service --since -3d
 \`\`\`
 
-[Open Gatus](https://gatus.thompsonblack.us){btn}
+[Open Gatus](https://gatus.tgwab.us){btn}
 `,
 };
