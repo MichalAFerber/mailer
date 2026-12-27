@@ -53,6 +53,7 @@ const logoOf = (slug) => ({
   encoding: 'base64',
   content: INLINE_LOGOS.get(slug),
 });
+const LOGO = logoOf('fax_line');
 
 let calls; // what Forward Email was sent: { type, body }
 let notes; // what herald was sent
@@ -99,7 +100,7 @@ async function refused(res, status, code) {
 
 // ── what Forward Email gets ────────────────────────────────────────────────
 
-test('fax_line: the PDF reaches Forward Email whole, as one Nodemailer attachment', async () => {
+test('fax_line: the PDF reaches Forward Email whole, as one Nodemailer attachment after the logo', async () => {
   const bytes = pdf(5000);
   const res = await sendFax([file({ content: bytes.toString('base64') })]);
   assert.equal(res.status, 200);
@@ -107,31 +108,14 @@ test('fax_line: the PDF reaches Forward Email whole, as one Nodemailer attachmen
   assert.equal(calls.length, 1);
   assert.equal(calls[0].type, 'application/json');
   const { attachments, ...mail } = JSON.parse(calls[0].body);
-  assert.deepEqual(attachments, [{
+  assert.deepEqual(attachments, [LOGO, {
     filename: 'fax.pdf', contentType: 'application/pdf', encoding: 'base64', content: bytes.toString('base64'),
   }]);
-  assert.ok(Buffer.from(attachments[0].content, 'base64').equals(bytes));
+  assert.ok(Buffer.from(attachments[1].content, 'base64').equals(bytes));
 
   // Everything but the file is what the same message sends without one.
   await post('/send/fax_line', MAIL);
-  assert.deepEqual(mail, Object.fromEntries(new URLSearchParams(calls[1].body)));
-});
-
-test('a PDF goes after the logo, and neither changes the other', async () => {
-  // fax_line alone may send a file, and it has no logo here, so it borrows one.
-  INLINE_LOGOS.set('fax_line', INLINE_LOGOS.get('tgwab'));
-  try {
-    const bytes = pdf(5000);
-    assert.equal((await sendFax([file({ content: bytes.toString('base64') })])).status, 200);
-    const { attachments, ...mail } = JSON.parse(calls[0].body);
-    assert.deepEqual(attachments, [logoOf('tgwab'), {
-      filename: 'fax.pdf', contentType: 'application/pdf', encoding: 'base64', content: bytes.toString('base64'),
-    }]);
-    await post('/send/fax_line', MAIL);
-    assert.deepEqual({ ...mail, attachments: [logoOf('tgwab')] }, JSON.parse(calls[1].body));
-  } finally {
-    INLINE_LOGOS.delete('fax_line');
-  }
+  assert.deepEqual({ ...mail, attachments: [LOGO] }, JSON.parse(calls[1].body));
 });
 
 test('fax_line: text outside ASCII survives beside a file', async () => {
@@ -139,7 +123,7 @@ test('fax_line: text outside ASCII survives beside a file', async () => {
   const mail = JSON.parse(calls[0].body);
   assert.equal(mail.subject, '⚠ Fax ⎯ "é"', 'U+FE0F is still dropped');
   assert.equal(mail.text, 'naïve 📠\n"}]}');
-  assert.equal(mail.attachments.length, 1);
+  assert.equal(mail.attachments.length, 2);
 });
 
 test('with neither a logo nor an attachment the request is byte for byte the form it always was', async () => {
@@ -167,7 +151,7 @@ test('every one of the three attempts carries the file', async () => {
   answers = [503, 429];
   assert.equal((await sendFax([file()])).status, 200);
   assert.equal(calls.length, 3);
-  assert.deepEqual(JSON.parse(calls[0].body).attachments.map((a) => a.content), [file().content]);
+  assert.deepEqual(JSON.parse(calls[0].body).attachments.map((a) => a.content), [LOGO.content, file().content]);
   assert.deepEqual(calls[1], calls[0]);
   assert.deepEqual(calls[2], calls[0]);
 });
@@ -245,7 +229,7 @@ test('a malformed attachment is a 400 bad_attachment and nothing is sent', async
 test('10 MB is sent; one byte more is 413 attachment_too_large', async () => {
   const most = pdf(MB10).toString('base64');
   assert.equal((await sendFax([file({ content: most })])).status, 200);
-  assert.ok(JSON.parse(calls[0].body).attachments[0].content === most, 'the largest file arrives whole');
+  assert.ok(JSON.parse(calls[0].body).attachments[1].content === most, 'the largest file arrives whole');
   calls = [];
   await refused(await sendFax([file({ content: pdf(MB10 + 1).toString('base64') })]), 413, 'attachment_too_large');
   await refused(await sendFax([file({ content: pdf(MB10 + 3).toString('base64') })]), 413, 'attachment_too_large');
@@ -290,7 +274,7 @@ test('the filename is reduced to plain ASCII, with no path, ending in .pdf', asy
   for (const [given, sent] of Object.entries(cases)) {
     calls = [];
     assert.equal((await sendFax([file({ filename: given })])).status, 200);
-    assert.equal(JSON.parse(calls[0].body).attachments[0].filename, sent, JSON.stringify(given.slice(0, 40)));
+    assert.equal(JSON.parse(calls[0].body).attachments[1].filename, sent, JSON.stringify(given.slice(0, 40)));
   }
 });
 
@@ -380,6 +364,38 @@ test('inline_logo, which the Fax Line still sends, changes nothing and is never 
       for (const inline_logo of [true, false, 'https://evil.example/x.png']) {
         assert.deepEqual(await mail(slug, lane, { inline_logo }), without, `${slug}, ${lane}`);
       }
+    }
+  }
+});
+
+// What the Fax Line really sends: its result email, with a copy of the pages or without. The house is
+// inside whether or not the caller asks for it.
+test('fax_line: a result email has the house inside, with no change to what the Fax Line sends', async () => {
+  const result = {
+    to: MAIL.to,
+    subject: 'Fax to (843) 555-0100: delivered',
+    message: [
+      'Your fax to (843) 555-0100 was delivered.', '',
+      'Time: 3:42 PM Eastern on Friday, December 25, 2026',
+      'Number: (843) 555-0100, from the subject',
+      'Pages: 2, from 1 file',
+    ].join('\n'),
+  };
+  // By its own bytes: a test that reads the logo from the map would pass with any picture.
+  const HOUSE = '1f42b67d83276af7b3381825752304a0da9e8533ddc2913ba73a41de34c15f62';
+  for (const asks of [{}, { inline_logo: true }]) {
+    for (const attachments of [undefined, [file({ filename: 'faxed-pages.pdf' })]]) {
+      calls = [];
+      assert.equal((await post('/send/fax_line', { ...result, ...asks, attachments })).status, 200);
+      const sent = JSON.parse(calls[0].body);
+      const [logo, ...rest] = sent.attachments;
+      assert.equal(createHash('sha256').update(Buffer.from(logo.content, 'base64')).digest('hex'), HOUSE);
+      assert.deepEqual([logo.cid, logo.contentDisposition], ['logo@mailer.tgwab.us', 'inline']);
+      assert.deepEqual(rest.map((a) => a.filename), attachments ? ['faxed-pages.pdf'] : []);
+      const [img, ...more] = images(sent.html);
+      assert.match(img, /src="cid:logo@mailer\.tgwab\.us"/);
+      assert.deepEqual(more, []);
+      assert.equal(sent.text, result.message);
     }
   }
 });
