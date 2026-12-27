@@ -9,44 +9,11 @@
 // They were made on 2026-12-26 from the icon each product's email showed until then, so a product
 // whose icon changes needs a new one here. This repository is public: a picture goes in only if we
 // may give out copies of it with no credit. The viewers whose icon is from vscode-icons are left out
-// for that reason (CC BY-SA, or another company's mark).
+// for that reason (CC BY-SA, or another company's mark), and so is the house that fax_line, mykk_foo,
+// and speedtest show, which is Icons8's.
 export const LOGO_BYTES = 10 * 1024;
 
 export const INLINE_LOGOS = new Map([
-  ['fax_line',
-    'iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAMAAADypuvZAAADAFBMVEVMaXHyd00OEhL0eE3/Dw/yd0zHQife8fqBgbX7fkTnZTSS' +
-    'n7a9PR3IQibJQidMXXNVVVXj9PvIQibGQiVFWG7g8/vo9vxJW3HIQidEQ0tOX3YNERHIQiaTobYaGhpIWW8RERGQnrTyd0zyd0zz' +
-    'eE3m9Pvq9/3l8viDkKXf8fpygJaTrsZhcIfzeE1LXHLo+/8SGRnJ3ekLERESEhIUFBT1eU7xdEv0e07PSy3pbkX7fU/ONBKya2XF' +
-    'SS7QRCidISSZCAiXVWDRPh/JQyaeHx+fFBenICCbHBzXSixVZHzfXzyyMSK1MiNSY3tSY3lGWW9FV27j8vrIQifzeE3d7vja7Pbt' +
-    '9vvZ7PbX6/Th7/fb7vfc7fbf7vfi8Pj/gFK/zdTiYj7LSCzs9vvm8vm1MiOeICC8z9jJOBvk8fjn8vrw9/zw9vzk8fno9Prf7/fh' +
-    '8Pjj8fjWRinl8vl7q8Pu9vvZ7PXp8viYDxLA1eHAzdWGxufs9Pr////B1eNNjq690NjM3OuVz+7x+Pzz+f2saW7GgHSraW6Lyenq' +
-    '9Pvk8PfXRyrb7PXr8/jx+/9+rcRIlLq9z9jW4ObO3evS3uWRzOx+weR3veB8v+KAwuVzut5lstnV3+XU3uWXDhG/1OGOy+uTzu3p' +
-    '8/qNyuuCw+bn8vju9Plut9xBj7fS3uTGf3Pw9fp5vuF+wONwud3n8PfKRSlEkbj0eE3ORCiJx+iExOZ2u9/p8vfv+f88jbXK2+r1' +
-    '/P/t+P71+f3i7vXBztXZ6/XHQSZqtNrJQydtttrl8Pf0+/94qcL3/P/GgHPJQif6e0/d7fZws9fq9fteqM7yeE3wdEpTo8rr9/7v' +
-    'dEr+///d7fWPuc7e7PL0eU56u9x2uNpOmL3Z4ebQ3OPI2unF1OGiISC7yti5zNv6fE+2yNfV6fJnrtLb6vE0ha5Dh6na6vH9e09/' +
-    'vd6a0/JCh6m0MiPdXjysbnTFOiCcFxjHhXnCfHGtw9KvxNLgTC6tICTRSy7oZUC7NCSgssWdsMPo8vnhIOJqAAAAlHRSTlMA/jb7' +
-    'AXj+/QMEA6kDhvvmAfv7h+b7++b7BuQx4KkL5h2p/eD8+/v7qfuppKjgm/kU+ywpJfv7eJGE4Hn0TOBMefT5SPv53kjeqt3d/arw' +
-    '8OD9///////////////////////////////////////////////////////////////////////////////////////+CapzdAAA' +
-    'AAlwSFlzAAALEgAACxIB0t1+/AAABXVJREFUSMeVVl1MU2cYfr7T00PPoaWlLUKhlL+0TmeG+DPFYIxkzkC8gmUTNRhniRducy7Z' +
-    'Zjbn1W7kQl2iZskQFzPdLpb0QqZzCYYoYHVqYFZqcJbWUfkrxwKH/kDp2UX/TqEk+N6cn/d7vuf5nu8973eAzMGheiuUNN4kOGyZ' +
-    'aNWB07wBhoW8+d2c4ypwK+aiWcibNz+xaVtVK1fIQd4sa+yzdeUc160UxULeLCPP+mxdDdrWjAqppdqC8qar0ceQARDOWFUBBb1C' +
-    'nsbGZ35rQ0MDk1GhbDEmKG+6Gm0A/s766MNyu2XAefCpoMgOpQ0iy2BU5AfyhcgDHYrDbTPcXGT5NbFBeVNvDMNQ0a1EC+wJXfpO' +
-    'F2DoZZm4QJKHMXkM8hle5IEO5cErkxzjz7wmiTbG5Nn7fHSVLMQGYXG8OPB0lo5GM8lLx4RNh8NKlZZogT38r1aVIHE+xcTFMc0u' +
-    'wpg84Q3CSP6wlshC7Gc9ln7nt3aJh7IlPC7CmDw6s0HLihgj7BrvoyN2i6PvhH2WEqNpRtByibZD7boCvUsEKfc9rgpM8UnnlaGI' +
-    'lEkhXU9X2Kx3iQD8RYbhXCILsUfsloEn1udTXMwNWQYPdJVq14ggCIIQWaV8kMPKQv1BWAacJ+yCQozG3YvXaMNJqAhT6wlXcD2j' +
-    'MQGjPdx2t1IV2+VU9ZJFPLWdugq/i4iJvRfLNS8YucEutpxGh+LwlUllKAKyBFM+5eIkOx4oV3eXpmqjbYZj/FQa5lBnuLxoNFda' +
-    'WrmjRTVupTqu8JJVFZgDoSPypt4XCZ7w9sLbLxd9LabaV3erAvn2mPMnT0/SBGm+VQy6lUu+S6HUcrc0ayqlkGI3f1IS1+YJV2p9' +
-    'ZoNBSAuDwezT1rnD6lgdCjurWBpjQLwOwnXMox2D+P5qGs/+k9jxaGPdzSqA1/IAXDIaAJpthKlt11Uau6dHRj927rogwXzurG9X' +
-    'TQ/W1PUzavDalg4ANGAYshGmtlNXaew2GGCk/tzXiAUUvIJKN0lw6+EHOxcM6K7BzVK1xf4TAMjk+ft5wtR2hms880f7gd6K8YUB' +
-    '7/S/zgdi95b2wddbRzS3ioGjXd5ND1UhKpS/8Y8QDRQQ5szx8Knfv7LeAWDJBoDimegaTfQ6Y3TWeLeU3QHuoK31VBvUGKoHaBSL' +
-    'njmyt8TttqYWsnp8YdXjtzy6dd41HYl3VsZt9VTX08OVt2lEo2H/xFPxmpoFADho8no1fHm+ag+y723wAXZHXgx2bd9AxXieYV5G' +
-    'zc/v6pmOnrexc7GIAPBSRp/RoSwZ3TahBxCJp1jb+eh01/skREc6FeCvi8VDEpuzxsfEXrNHt25YLwJAolOWiddp3A+BAkcA+B2K' +
-    'eOSt9bI+H8mpnkXOPT03UYa1eYmcw49x5CpBI6AAgMhkfDYRgBFBBT9Z4t32HyUDwCc6agQAXoeQaGZ5icQBH4aME9RLM4R1w3oK' +
-    'AI79Ipkw1Sx5NS/Gg6MBH8lWxdSFw0HQXCLHq3lph/UdS9nQiGies2hS5902MVycVrvHfPGGl3jBx683dguQASihSkOiyglTo/IG' +
-    'v/i0jF/PheM39+9fzL0YKXn7wtGfI2ygzPGN5tPk4HOLQJLD58e5I78JtkKbGuBmvr7KJFtTOpO2+sL6vuSr57vPpvJnd95ikg/r' +
-    '/6rWzqaY9OOpcQX9Wsms/QWvkvfjegkTbUb9xWTKvezJX99hppOgrMu+pT8UmcJ3OSu5T1QLLGQFYUELlWSiqMIvbSsgogqpBCh3' +
-    'pKyQeu+9DIMGAcglz2VOQ7EjdwQEmpyX75SR7mQmG0D8cJX+p2QDADa5/zFN+wk0rFzrh14Ux4CRZZUZgHxCfNDw80H//9WCZUJ5' +
-    'P34eAAAAAElFTkSuQmCC'],
   ['bookmarkwizard',
     'iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAMAAADypuvZAAADAFBMVEVMaXFZQsBrSuBwUONaOtRhS/94W/+IavJdO9eHavR6W+l0' +
     'VueGafJePNiBYu5nSN9sTeJxUuV7Xut2VudkQ9tfPtlfP9iGZ/GJavZVM9WAZu6IafeHafFdP91mRd2JaPl9YOxlRt5pSuBuT+N0' +
@@ -343,6 +310,33 @@ export const INLINE_LOGOS = new Map([
     'Cakp+RUoSMs+knxuXQHAC3gbndSC42k0IyIqPr8HBWlFqaxbkST5Dn5VRXA8Qu8Prb7Wwp/TbSABfnR83dJOkaB2H1t/+vKtOw+1' +
     'P793YDUWMfKtad+WiualsnOXmuZ2LcyZaZZtohrzEtWJ3SyRCIXKI6vDu/EQXh0pD7Vvy8g8AML4B0AY1wBA9Ro1qF5DrYF/jt8o' +
     'bAFnwi6hnQAAAABJRU5ErkJggg=='],
+  ['ipcow',
+    'iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAMAAADypuvZAAADAFBMVEUwWyctWCT9/fzD0MEyXCkzXiozXSr///8xXCgyXSnn7eYi' +
+    'UBn+//7Cz7/E0cLf5d28yrnBzr61xLIvWiaxwa39/f25yLbO2czc49rAzb2ouqXk6uPL1snx9PHM18owWygpVSAfTRYsVyMjURo1' +
+    'XywiTxgmUxzJ1MbX39W/zLytvqnu8u3a4tjJ1cf3+fbs8Ovm6+W7ybjI08X7/Pvg5t4oVR/h5+C2xbPU3dLT3NK+zLu5x7WsvanY' +
+    '4Nbd5NyZrpTV3tSUqo/x8/DH08QuWiU0XyszXisaRRIrTCbN2MtwjWoeQRe7yrjW3tQ7YzO7yLiwwKz4+ff5+vmqvKfK1sjq7umj' +
+    'tp+9y7rS3NG0w7CdsZmPporj6OHW4NXD0MHy9fKcsJeuv6ubsJfP2c2fs5vs8Ox7lnUZQREwXCcnVB5qiWMjTRpZfFLg5t4ZQxEc' +
+    'SRPr7+klUhvR28/X39ZPc0iVq5HV3tPZ4Nhti2fG0cO0w7L+/v3l6+TQ2s7v8+93iXSOpYnO2MuHoIKnuaOitp6Qp4vp7uiywq/o' +
+    '7OdSdkqGn4CSqI2JoYR0kG6htZ2vwKw3Xy8XPhC3xrQmUB2+xr3P2M49ZTUhTBgjRh0uWCbO1czL08kqViGdrppNb0cwWChPaUtw' +
+    'hW0mTh719/SjsqCFnoCmuaPN1szG0cQ1VDDo7uepu6aar5WNpIjj5uJdflb2+PXL0stCaTr7/PrP1c6CnHyluKF2knHc49v4+fi8' +
+    'ybmXrJP6+/mLo4Z+mHhkhF2fsprt8OwfSRexu7AhSxlcc1j09vNifF4fRBl+kHuDlYEmSCHb39pUc00qTCTe5twnTiDV29RYelAw' +
+    'Uyno6+gTPQt8k3cdSBWltaFFYUBXcVM7XTTq7OoaQRN/lXpzh3FEZD1wi2sWQw2aq5e9yrrP2s1MZkjT2dKwva6ElIG1wbMnVB1r' +
+    'hWe0vbLS19E4YS9IbkCxwq6/x75pgmRxj2vI0cZig1vl6OVfgFhBZzhrimV6lXTg5t+htJ3z9fOTqY/9qA8FAAAACXBIWXMAAAsS' +
+    'AAALEgHS3X78AAAEM0lEQVRIiWNgGAUjDXBwcLCwcHBwkKCFhZNRSUFNTUGJkYGNkEpOTk6w0ZyvC/02laz/UbJpGiM3WEQeJMmC' +
+    'YS+bcKaysrLyHBYWBk619Y22lnbFtia+Dju2mnIwcLC5gCRfM7KhaJPn4Oa8VOHllfWB21Tldc4Gq128UfvSWjXlRIzXcqswKqrk' +
+    'ZHll5fgpMrIgeVtYrUE61MxSQ1rfubNQrdJIbo9AY1gSr4BBwceCn8rvl5nF8Pvq8JtpqcxB6JKfIxTIKxJln9Cixcfu5SfdzB4Q' +
+    'KmqTYsAuVS2m0et3UEdodYrjmjAbfv5pSjAXsnEv1Q6oNDfh4reSimiXTRWM1uVll05MlGO3NQzrO6gtyCwWLGFi0igYWWaozAnX' +
+    'ZC54sGMzezU7l6O69l8Be+ZfGuzJ/syC7HoV5i2RfZZcu5PZRXnYuYytLSe4yEM1qVZJbmBnMq4WZU/oMZC2qtQysmWX9I1w3lDH' +
+    'vEJIXSao9bcTOxOTsSh7uCdcE6viXAc+9kB20eogu9L9MvE2RWbMi9duc+y2iDEqsHHQ702zlGVnYjeu5hebOhnmJw6l23d8BDRN' +
+    '2NnZq9mDe9SFeNkNW4X4+Ry6rDfs6OeL6hFlr65mL5jELLL4uDI8ibBOvxUkKCKjGWFQJ6uezGwoVaMZHcolx36gj0srXMxXMlW2' +
+    'RkfA3N+a55Q7KyKiWK/fvHJ+kq+ngJUhM3tik3W0hDNXWyO7YWo3b0oDu2W7wCTnqdae7CfTYWEHBm7Tz0055inHrCvno9nQ+S2p' +
+    'wDZERihGkKl/e2cvs4gzr6eRrv6ZBelICYKBgUGYdU760cOzZs/ask56adOXCpmdjs0H1pS3pe1P28fntPH57ItTFp44guQ2aGhw' +
+    'HJo4w8NjhvenkCh1ew125j8WMvp19poizetWent4nJ7oLowtm7CyCjMysuR/LvNlZ4qpFiwv4pM1WMzOZfT4kRsjowsnhjUwwMHB' +
+    'yr1dQ9KOfZl2sKD16tDEgjrJpzdU3QjkYTbuh+W8vOxSkQE2peZC2/QsJC3nKuK0BApYTOeZCAYEyYiwx3ewV2qxCz3hv0ZQE4Pw' +
+    '/OW1jTFa4exMouwmjm3qRcVnM1FDGhuYuUJcwjDBqLqaiV0nzLpWo6jElGChlMG43IopMqlJjJ1drktKSk+9fJ4CQU2s01852+4S' +
+    'cNhb+2+rHLOkBnPxfGGCrmNTfVMXXb4zKaXsYNhuiT3ddkvyCYYDA0PGoi2JB9lj9GS52M02swfzPyDsOgYGt/wlgnbsso32/525' +
+    'mLR9vi5CSdk43XfPmLcrMtwxIVKwR0r2RTYxmhgYLtx/t6pdp6ODyzr2+8vL8EILPxDO836rpyOum2ywceVVxgyi9DAwqDDefVZf' +
+    'X79wgfdkFWjhQwTg4Mh2z8tzz2YgnICQAaerq6srcUEwCoYVAABybSFXrO6D2wAAAABJRU5ErkJggg=='],
   ['kj4dia',
     'iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAMAAADypuvZAAACW1BMVEVMaXH/f/8AAP////+eeemqVf+feup/f/+eeumeeul/f/+e' +
     'eemfeumqVaqfeeqfeuufeuqfeul/f3+feemqqv+feuqfeemeeemlf/Sff9+eeeiffO1mZrOceeideeufeuqge+yhe++jfO+feuyg' +
@@ -757,8 +751,10 @@ export const INLINE_LOGOS = new Map([
 
 // Products that show another's logo.
 for (const [slug, twin] of [
-  ['mykk_foo', 'fax_line'],
-  ['speedtest', 'fax_line'],
+  ['ipcow_dev', 'ipcow'],
+  ['ipcow_org', 'ipcow'],
+  ['ipcow_uk', 'ipcow'],
+  ['ipcow_us', 'ipcow'],
   ['michalferber_net', 'michalferber_me'],
   ['michalferber_org', 'michalferber_me'],
   ['michalferber_us', 'michalferber_me'],
