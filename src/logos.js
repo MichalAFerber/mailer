@@ -10,7 +10,8 @@
 // whose icon changes needs a new one here. This repository is public: a picture goes in only if we
 // may give out copies of it with no credit. The viewers whose icon is from vscode-icons are left out
 // for that reason (CC BY-SA, or another company's mark), and so is the house that fax_line, mykk_foo,
-// and speedtest show, which is Icons8's.
+// and speedtest show, which is Icons8's. So is grandfathershoney's honeycomb: nobody has found who
+// drew it.
 export const LOGO_BYTES = 10 * 1024;
 
 export const INLINE_LOGOS = new Map([
@@ -252,42 +253,6 @@ export const INLINE_LOGOS = new Map([
     '9fc/+BcD8R4RbZZSpMfm78avf5zu13K6ULv09F9hePDDbvX8483S3rYRgUx9L4ClLy1PbcvP1wzUnT2zb/NGLVcI8vub9505++OH' +
     'NbFrY2LUrHqDP6SwoacGUw7xtSwxambFh5pQzqiiKNpQ9AHjlg8OtWGNz5JcB/UkcfLwIgEZTvgwkbLcYk6Zmo1mPlGda6CKxrBi' +
     'MfvopjLJkOjWh9ypITEeR2eUFunH0aLSGYk4+j/65g9FwbafaQAAAABJRU5ErkJggg=='],
-  ['grandfathershoney',
-    'iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAMAAADypuvZAAADAFBMVEXy8vLPWCXSViXy8/TTVyjy8vHx8fHznB/nfSjvxRjUVinl' +
-    'fSXuxRfx8PDzmx/y9PbwxhrkfSfifybnfSbSVyjnfSPQWSbjfiTpfSjlfSjx8vPjfyX1mh7v6+TTVSbxnRzw7ezkfijigCrzmh7T' +
-    'VCLx8O7TVyfymx7ynCD0liLynBzTVybVVirmfSTwmh/wxxvx8/TUVSbymCTywBzwnCLxnB/0mx/mfCrSUyTkfSvymCHy9fjwxBjp' +
-    'fCTkfiPyxhzwxhjjgiDleSLv6OPleh/xnhjtnCHNVxb2wynJZg7tnRnUVCrifyTRViLznBn0mxvSVSrmfSv1wB/xlxrOWSnMWR3w' +
-    'wRjUViLbimnSUyHzmiDuxRr3lyP3miHw6eHNVyT3rjLQbRfsnBHjsqDRWRnr1s7efSLNVyj2mR3NVB3QUx7hgyLQWSvsqUbPVSTq' +
-    'qUDylxbxxBzKVibTUynPWSXyxx3ofRz3vR3mdizwmhbkkUnxnBjheiTYayPyqCzgfifswhXoupPjiT3oeyHUWSvVaUPytWPOUyfm' +
-    'eCbqmyHv7erwxRnsfCzcfyXv5d7peijqnxbxsSDmkFLZhRnrqiP4xCHxlSfKWiT2mBr1sRzhkE3wpxfno2vzmBrznCTzmB7kl1TQ' +
-    'VijryKzPVy/fbyjw6N74uSbt2cfu28z2rDDvlx/LWSnw38TOaxLupD3IVx/w4czlnmDseRvVaj3ai3L5lB7hkE7znRTUYiDdkCLq' +
-    'hjnLUhbnezH4lSnUgR3xtiDRVS7roSn4vyfidzDciB7yvSjfrpbrpxnQYSXsx43vmSbx8vXYdR3HWRjrozD6uBzptov4oDjgjkbj' +
-    'oWjzxZDkoxr3qE/wqU/ffjPimB3w0afurU/ggRfSYQz7nifwiyLwrlXxnyD1rSrtjBnukhnykS34rC3lgibEVwvstlrstVLvyZfw' +
-    'ozTzw4bPay/nt2bWbzTlryTcmh3u5NzfgR/znyHw1Krw06r5xy/jsJfeeBPRXjL1qFjIXhfihjbhsJtkUSwMAAAACXBIWXMAAAsS' +
-    'AAALEgHS3X78AAAGuklEQVRIia3WeVRTdxYH8BDjy0rCe3kxvkCzh+wRAtnQBhRMIAESIEQIRkQFWSI1yGYDA4rKohQRBDsuiFqt' +
-    'WLWLTrXuuyXafZ/u+8x0mX2fc+b8EmIBse2cM/fP3zmf80vee/feLw73Q0GShODTv/ntUwlBCRQ5CSYceeaZJ4MJkZPpBUXPX/a7' +
-    'EzbbSy8+MR+SgBMJxPjTho0wvHHDY/Ojo2ciUFDy14/Hk3W8gObX70mCEARBQf6BHV0mkwmG9x8AJ/ehWQlPb5Gt3SdT5AZ46/dt' +
-    'eSqBwwke2ZPXkWcC1fLOnicTZk0js3HL3nj1dICnkMkUi208xa5Xv33isVc2trDVVMxgMBhMSNcLG9JxU+6ajeN/X3BhqSYQ4Ol4' +
-    'ixfzkvctPf3WoxlsobmRxcQwDGOqSX2LXu/BzZ6MOOmPrL8g1/ACOp2Ox+PpPF7v6UYzgphZamAwJlOdl/FaOmcqeuiR9XKtRkcM' +
-    'F10vipMvzI5F2GZq6CYMFggzfnk/Wrs0RSO9h+ghFBsbS2WCopoFwoxHfz4KF/unkEw6GalZLBaLykYeiGR0IpFOp9P1epFeW9MW' +
-    'RuofQ3K5xuORglv0cXq9dGyhAEaQWDNVrQY/DxG23IeWrdkrl8tTpFIpna6Pi9P/hTfG2pYHx2ZnUzEMZrOzEWHLjvQp7yma0/OW' +
-    'Vy7XhpHI4eDZtltqWloQBDw9DGOb2YjQtKOH88NXC0kY/H9c+2jp0JBGIZUqHIrcgG37m4MvXb9YgWAkEomEMZkGw/lr393kMyZa' +
-    'BJJAjPKiOVWtL1zQeogiqSJ3/YoV2wcv3bjxhz8O9OZtA6qrq6/50O2Tx4rKGRBgkITRs3Jzdc5oZ33rRx96CwocgRUrdj/edDWp' +
-    '3Z05eLYmlkTq6+vb1txaWOoarX1uZQ+4DFwzXHesrtM5Wv3BPz/zenS2xY+/3JSfVDJvnn/n4VvXK5hztzUfWmXNQZ2XncXOU+UM' +
-    'CMdf+Vx1vWt1aa3RmHju67Kvhj65dampye1eQCuJiUndmd/f/T710BnrueolXLuTix/t3LySjyvaJN5EQVF8jlgsrr09/J87Xya1' +
-    'kxcsINNoMfNSU/1+/40rZdaqKrFYzE3k4nOiXNW+IpyRolJRCHiAikuHh+9mLd9Jo5HJZBottaGhoSHVn3k0y5qDN4rFRi4eHxUV' +
-    'VV9ahaOAIuDxOUvExbV1J+9mfZoEDJlMi0kF1fD3o8etS/BGo5EbRlFR9TgCgUChEOKVSjweP1pXd/f4lxFEjgFVkvmLrFVLuImJ' +
-    'iYkRFDUVrS4tPH50JpTIfTCqezACNRmhBEJ8vFKJoujq1YVly2dEob+Ooug9FCqlkkAIo/yZkEoFHjKKzgH1cxFlKopXxgMUT6BQ' +
-    'UJcL/LyQIdPIaWlpaVvbM5dnWYuN6+x2u4oSQcXK+BAiEFSqTf9ynYy83AmUVpK5vAygdXa7SkUBqL4WV7Sp2IfGoyhKoVB8dcMn' +
-    '7xzNb3e73WG0detWf+aVslXVxnXrKHa73YnOcdX6isAHW+u7fNnl8lHE1q/Lvvoi+VZ/U35Skr+kpJ3mduf3vztQ0XqmsArP5dqd' +
-    'TufB0AeLY5Sf8l0+eOyYL8r6wfufe70y3u5Qa/jntft3XnpzoAJB4JZW67k5yk6n03jwVDkj0oRG18G6wjuffTjyeQFRAZrwcH6S' +
-    'O//q4NmLvQKBAMYMzWcKq0o7jZvDTTjR7r7SVuHQ2MjISLjdd/cfPny1/92Bi71tMAxjBkNz86Hbha5Iu08MlpvvfDGkHZeBAetw' +
-    'gMEy+OmVswN/zjaDaQQWm+H8td/fDF8TGWE4/r+1YylaMGH1+rhduwI2m+V6zcLGxmc7MANmgmEYNp2fMsJwYBG+nTIm13roRCJR' +
-    'X1lZuVdj09RUZDQ+G0ICGEZgk2HasJzNeWjNWMqIRiaVyWRSkUgkleq0NW1sdUcHK7yeTDCz61f3zfI1BSKNJbLUwOrQ1iBsKgvM' +
-    'V1ACmLXopxFRW4PEUlkPTyAT8+H/K0r+35GlWwc2WniB0sGDmIRIM6D0EwVaS7dUpNeLcnN5PCldLzfDahaLygQLgGQQCgWLpkcC' +
-    'HH/LyHi3JbfS6618/vkATzay9+39izpCaO7cuX1wW2/b9PCBAzHnRLdN4fB4PI5ArmPvNy+CmJPBFsChDSXordi4YdnUmDMRqD5Z' +
-    'mxwqEKiCHE7CkT3CFqFAIBAIM4QzBKpwdPvbx+PJlmTLeDi6RUcH+Qf297YJhW3ZILpFz5QTIQiERMvkkBgNQmJbxQND4qQ4yrkX' +
-    'PiHJrEgcnWz+CzrqXtT4iruyAAAAAElFTkSuQmCC'],
   ['image_viewer_us',
     'iVBORw0KGgoAAAANSUhEUgAAADQAAAA0CAMAAADypuvZAAACx1BMVEVMaXEAAP9VVf9/f/9OReVPRuRNROQ/P79ORuJOReROReQA' +
     'AAB/AH9PReUAAABNReJMRN9EO8NNReNPReZPReROReNLQ95OReRPRuZPRuRINshKQdlNROJUS/REM7tKQ9tVS/RRSORPReRNRORP' +
