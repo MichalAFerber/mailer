@@ -6,8 +6,7 @@
 //                           callers post {to?, reply_to?, name?, subject,
 //                           message} and nothing more — no SMTP hosts, no
 //                           credentials, no MIME assembly. A product in
-//                           ATTACHMENT_SLUGS may add one PDF, and one in
-//                           INLINE_LOGOS may have its logo sent in the email.
+//                           ATTACHMENT_SLUGS may add one PDF.
 //   POST /contact/:product  the shared contact-form endpoint every site uses
 //                           instead of rebuilding its own. Public, gated by
 //                           server-side Turnstile + an Origin allowlist, and
@@ -53,6 +52,7 @@ const ATTACHMENT_BASE64 = Math.ceil(ATTACHMENT_BYTES / 3) * 4;
 const ATTACHMENT_REQUEST = ATTACHMENT_BASE64 + 1024 * 1024;
 // What the HTML of an email calls the logo it carries. Unique within one message is enough.
 const LOGO_CID = 'logo@mailer.tgwab.us';
+const LOGO_URL = `cid:${LOGO_CID}`;
 
 export default {
   async fetch(request, env, ctx) {
@@ -228,11 +228,17 @@ export default {
 // name drift survived so long.
 const INTERNAL_SLUGS = new Set(['ops']);
 
+// The logo the message carries for a product in INLINE_LOGOS, and the one on the web for any other.
+function logoUrl(product, slug) {
+  if (INLINE_LOGOS.has(slug)) return LOGO_URL;
+  return product.icon_url || `https://${product.domain}/icon-192.png`;
+}
+
 function mdBrand(product, slug) {
   return {
     internal: INTERNAL_SLUGS.has(slug),
     name: product.name,
-    logoUrl: product.icon_url || `https://${product.domain}/icon-192.png`,
+    logoUrl: logoUrl(product, slug),
     accent: product.accent || '#a8322a',
     footerNotice: `Sent by ${product.name} from ${product.from_addr}. `
       + 'Add that address to your contacts so this keeps landing in the inbox.',
@@ -276,12 +282,13 @@ function fenceBlock(body) {
 
 // Brand for the block renderer, derived from the same KV projection renderShell
 // uses — so a product looks identical whichever lane it sends through. The logo
-// is the product's own /icon-192.png (§11 manifest icon, absolute https) unless
-// the projection carries an explicit icon_url.
-function brandOf(product) {
+// is the one src/logos.js holds or, for a product not in it, the product's own
+// /icon-192.png (§11 manifest icon, absolute https) unless the projection carries
+// an explicit icon_url.
+function brandOf(product, slug) {
   return {
     name: product.name,
-    logoUrl: product.icon_url || `https://${product.domain}/icon-192.png`,
+    logoUrl: logoUrl(product, slug),
     accent: product.accent || '#a8322a',
     footerNotice: `Sent by ${product.name} from ${product.from_addr}. `
       + 'Add that address to your contacts so this keeps landing in the inbox.',
@@ -332,15 +339,6 @@ async function handleSend(request, env, product, ctx, slug) {
   // `blocks`, which stays for callers already on it.
   const markdown = typeof b.markdown === 'string' ? b.markdown.slice(0, LIMITS.markdown) : null;
   const hasOverride = b.brand_override !== undefined;
-  let logo = null;
-  if (b.inline_logo !== undefined) {
-    logo = INLINE_LOGOS.get(slug);
-    if (!logo) return json({ error: 'this product has no inline logo', code: 'inline_logo_not_allowed' }, 400);
-    // Only the message lane's shell can show it.
-    if (b.inline_logo !== true || blocks || markdown || hasOverride) {
-      return json({ error: 'inline_logo must be true, and goes only with message', code: 'bad_payload' }, 400);
-    }
-  }
   if (!subject || (!message && !blocks && !markdown && !hasOverride)) {
     return json({ error: 'subject and one of message, markdown or blocks are required', code: 'bad_payload' }, 400);
   }
@@ -386,7 +384,7 @@ async function handleSend(request, env, product, ctx, slug) {
   }
   const renderedBlocks = !markdown && blocks
     ? renderBlocks({
-        brand: brandOf(product),
+        brand: brandOf(product, slug),
         subject,
         preheader: clean(b.preheader, LIMITS.subject) || subject,
         blocks,
@@ -405,7 +403,7 @@ async function handleSend(request, env, product, ctx, slug) {
           heading: subject,
           preheader: subject,
           body: reportHtml(message),
-          logoCid: logo && LOGO_CID,
+          logoUrl: INLINE_LOGOS.has(slug) ? LOGO_URL : null,
         }),
     // A text/plain alternative ships with every message: a missing text part hurts
     // deliverability and makes the mail unreadable in text-only clients and most
@@ -414,7 +412,6 @@ async function handleSend(request, env, product, ctx, slug) {
     text: rendered ? rendered.text : message,
     unsubscribe: product.unsubscribe_url,
     attachment,
-    logo,
     slug,
     lane: 'send',
     ctx,
@@ -672,8 +669,12 @@ function clean(v, max) {
 // left in place: a parameter that looks implemented is worse than an absent one.
 // A product that ever does send recurring non-transactional mail sets
 // `unsubscribe_url` in its KV projection and gets the footer link (see email.js).
-async function sendEmail(env, { from, to, replyTo, subject, html, text, attachment, logo, slug, lane, ctx }) {
+async function sendEmail(env, { from, to, replyTo, subject, html, text, attachment, slug, lane, ctx }) {
   const auth = 'Basic ' + btoa(env.FORWARDEMAIL_API_KEY + ':');
+  // Only when the HTML shows it: a client lists a picture nothing shows as an attached file.
+  // Nothing a caller sends can fake the match: every lane escapes its quotes, and the brand-override
+  // sanitizer drops a cid.
+  const logo = html.includes(`src="${LOGO_URL}"`) ? INLINE_LOGOS.get(slug) : null;
   let withFiles = null;
   let lastError = '';
   for (let attempt = 1; attempt <= 3; attempt++) {
