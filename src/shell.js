@@ -11,19 +11,19 @@
 // images show the product-name alt text — the wordmark cell carries the name
 // regardless.
 //
-// With `logoCid` the logo is instead the image the message carries under that Content-ID, at the
+// With `logoUrl` (a cid:) the logo is instead the image the message carries under that id, at the
 // size src/template.js draws it. It has no `logo-image` class, which would make it 32px on a phone.
 import { escapeHtml } from './index.js';
 
 const POSTAL_ADDRESS = 'ThompsonBlack LLC, PO Box 3071, Florence SC 29502';
 
-export function renderShell(product, { heading, preheader, body, logoCid }) {
+export function renderShell(product, { heading, preheader, body, logoUrl }) {
   const name = escapeHtml(product.name);
   const domain = escapeHtml(product.domain);
   const sender = escapeHtml(product.from_addr);
   const icon = escapeHtml(product.icon_url || `https://${product.domain}/icon-192.png`);
-  const logo = logoCid
-    ? `<img width="26" height="26" style="border-radius: 6px;height: 26px;vertical-align: middle;width: 26px;" src="cid:${escapeHtml(logoCid)}" alt="${name}">`
+  const logo = logoUrl
+    ? `<img width="26" height="26" style="border-radius: 6px;height: 26px;vertical-align: middle;width: 26px;" src="${escapeHtml(logoUrl)}" alt="${name}">`
     : `<img class="logo-image" width="48" height="48" style="border-radius: 100%;height: 48px;vertical-align: middle;width: 48px;" src="${icon}" alt="${name}">`;
   const head = escapeHtml(heading);
   const pre = escapeHtml(preheader);
