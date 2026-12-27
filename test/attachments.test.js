@@ -1,11 +1,14 @@
-// The PDF and the logo a fax_line message may carry, and the refusal of them everywhere else.
+// The logo inside every email of a product that has one, the PDF a fax_line message may carry, and
+// the refusal of a file everywhere else.
 // Outbound fetches are stubbed and keep the exact bytes Forward Email would get;
 // anything unrecognised throws.
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import worker, { reportHtml, _resetReportThrottle } from '../src/index.js';
 import { renderShell } from '../src/shell.js';
 import { INLINE_LOGOS, LOGO_BYTES } from '../src/logos.js';
+import { HTMLRewriter } from './html-rewriter-shim.js';
 
 class FakeKV {
   constructor(entries) {
@@ -41,6 +44,16 @@ const file = (over = {}) => ({
   filename: 'fax.pdf', content: pdf().toString('base64'), content_type: 'application/pdf', ...over,
 });
 const MAIL = { to: 'user@example.com', subject: 'Fax to 843-555-0100: delivered', message: 'Your fax was delivered.' };
+// As Forward Email gets it, ahead of any PDF.
+const logoOf = (slug) => ({
+  filename: 'logo.png',
+  contentType: 'image/png',
+  contentDisposition: 'inline',
+  cid: 'logo@mailer.tgwab.us',
+  encoding: 'base64',
+  content: INLINE_LOGOS.get(slug),
+});
+const LOGO = logoOf('fax_line');
 
 let calls; // what Forward Email was sent: { type, body }
 let notes; // what herald was sent
@@ -87,7 +100,7 @@ async function refused(res, status, code) {
 
 // ── what Forward Email gets ────────────────────────────────────────────────
 
-test('fax_line: the PDF reaches Forward Email whole, as one Nodemailer attachment', async () => {
+test('fax_line: the PDF reaches Forward Email whole, as one Nodemailer attachment after the logo', async () => {
   const bytes = pdf(5000);
   const res = await sendFax([file({ content: bytes.toString('base64') })]);
   assert.equal(res.status, 200);
@@ -95,14 +108,14 @@ test('fax_line: the PDF reaches Forward Email whole, as one Nodemailer attachmen
   assert.equal(calls.length, 1);
   assert.equal(calls[0].type, 'application/json');
   const { attachments, ...mail } = JSON.parse(calls[0].body);
-  assert.deepEqual(attachments, [{
+  assert.deepEqual(attachments, [LOGO, {
     filename: 'fax.pdf', contentType: 'application/pdf', encoding: 'base64', content: bytes.toString('base64'),
   }]);
-  assert.ok(Buffer.from(attachments[0].content, 'base64').equals(bytes));
+  assert.ok(Buffer.from(attachments[1].content, 'base64').equals(bytes));
 
   // Everything but the file is what the same message sends without one.
   await post('/send/fax_line', MAIL);
-  assert.deepEqual(mail, Object.fromEntries(new URLSearchParams(calls[1].body)));
+  assert.deepEqual({ ...mail, attachments: [LOGO] }, JSON.parse(calls[1].body));
 });
 
 test('fax_line: text outside ASCII survives beside a file', async () => {
@@ -110,10 +123,10 @@ test('fax_line: text outside ASCII survives beside a file', async () => {
   const mail = JSON.parse(calls[0].body);
   assert.equal(mail.subject, '⚠ Fax ⎯ "é"', 'U+FE0F is still dropped');
   assert.equal(mail.text, 'naïve 📠\n"}]}');
-  assert.equal(mail.attachments.length, 1);
+  assert.equal(mail.attachments.length, 2);
 });
 
-test('without an attachment the request is byte for byte the form it always was', async () => {
+test('with neither a logo nor an attachment the request is byte for byte the form it always was', async () => {
   const expected = new URLSearchParams([
     ['from', 'Fax line <noreply@fax.example>'],
     ['to', MAIL.to],
@@ -123,19 +136,22 @@ test('without an attachment the request is byte for byte the form it always was'
     ['text', MAIL.message],
   ]).toString();
   const body = { ...MAIL, reply_to: 'reply@example.com' };
-  for (const [slug, extra] of [['other', {}], ['fax_line', {}], ['fax_line', { attachments: [] }]]) {
-    calls = [];
-    const res = await post(`/send/${slug}`, { ...body, ...extra });
-    assert.deepEqual(await res.json(), { sent: true, id: 'msg-1' });
-    assert.deepEqual(calls, [{ type: 'application/x-www-form-urlencoded', body: expected }], slug);
-  }
+  const res = await post('/send/other', body);
+  assert.deepEqual(await res.json(), { sent: true, id: 'msg-1' });
+  assert.deepEqual(calls, [{ type: 'application/x-www-form-urlencoded', body: expected }]);
+
+  // An empty list is the same as none.
+  calls = [];
+  await post('/send/fax_line', body);
+  await post('/send/fax_line', { ...body, attachments: [] });
+  assert.deepEqual(calls[1], calls[0]);
 });
 
 test('every one of the three attempts carries the file', async () => {
   answers = [503, 429];
   assert.equal((await sendFax([file()])).status, 200);
   assert.equal(calls.length, 3);
-  assert.equal(JSON.parse(calls[0].body).attachments[0].content, file().content);
+  assert.deepEqual(JSON.parse(calls[0].body).attachments.map((a) => a.content), [LOGO.content, file().content]);
   assert.deepEqual(calls[1], calls[0]);
   assert.deepEqual(calls[2], calls[0]);
 });
@@ -213,7 +229,7 @@ test('a malformed attachment is a 400 bad_attachment and nothing is sent', async
 test('10 MB is sent; one byte more is 413 attachment_too_large', async () => {
   const most = pdf(MB10).toString('base64');
   assert.equal((await sendFax([file({ content: most })])).status, 200);
-  assert.ok(JSON.parse(calls[0].body).attachments[0].content === most, 'the largest file arrives whole');
+  assert.ok(JSON.parse(calls[0].body).attachments[1].content === most, 'the largest file arrives whole');
   calls = [];
   await refused(await sendFax([file({ content: pdf(MB10 + 1).toString('base64') })]), 413, 'attachment_too_large');
   await refused(await sendFax([file({ content: pdf(MB10 + 3).toString('base64') })]), 413, 'attachment_too_large');
@@ -258,49 +274,130 @@ test('the filename is reduced to plain ASCII, with no path, ending in .pdf', asy
   for (const [given, sent] of Object.entries(cases)) {
     calls = [];
     assert.equal((await sendFax([file({ filename: given })])).status, 200);
-    assert.equal(JSON.parse(calls[0].body).attachments[0].filename, sent, JSON.stringify(given.slice(0, 40)));
+    assert.equal(JSON.parse(calls[0].body).attachments[1].filename, sent, JSON.stringify(given.slice(0, 40)));
   }
 });
 
 // ── the logo inside the email ──────────────────────────────────────────────
 
-const LOGO = {
-  filename: 'logo.png',
-  contentType: 'image/png',
-  contentDisposition: 'inline',
-  cid: 'logo@mailer.tgwab.us',
-  encoding: 'base64',
-  content: INLINE_LOGOS.get('fax_line'),
+const images = (html) => html.match(/<img[^>]*>/g) ?? [];
+const FORM = { name: 'Jamie', email: 'jamie@example.com', subject: 'Hello', message: 'A question.', turnstileToken: 'tok' };
+const LANES = {
+  message: { message: 'All good.' },
+  markdown: { markdown: '# All good\n\nNothing to do.\n' },
+  blocks: { blocks: [{ type: 'title', heading: 'All good' }, { type: 'text', body: 'Nothing to do.' }] },
 };
-const images = (html) => html.match(/<img[^>]*>/g);
-const REMOTE_LOGO = '<img class="logo-image" width="48" height="48" style="border-radius: 100%;height: 48px;vertical-align: middle;width: 48px;" src="https://fax.example/icon-192.png" alt="Fax line">';
-const INLINE_LOGO = '<img width="26" height="26" style="border-radius: 6px;height: 26px;vertical-align: middle;width: 26px;" src="cid:logo@mailer.tgwab.us" alt="Fax line">';
+const LANE_NAMES = [...Object.keys(LANES), 'contact'];
+// One email through a lane, for the same product record under any slug. Returns the caller's answer
+// and what Forward Email got.
+async function mail(slug, lane, extra = {}, product = PRODUCT) {
+  calls = [];
+  const env = { ...ENV, PRODUCTS: new FakeKV({ [`product:${slug}`]: product }) };
+  const res = lane === 'contact'
+    ? await post(`/contact/${slug}`, { ...FORM, ...extra }, { env, headers: { Origin: 'https://fax.example' } })
+    : await post(`/send/${slug}`, { to: MAIL.to, subject: 'A report', ...LANES[lane], ...extra }, { env });
+  assert.equal(calls.length, 1, `${slug}, ${lane}: ${res.status}`);
+  return { answer: await res.json(), ...calls[0] };
+}
 
-test('inline_logo: the logo goes as an inline image that the HTML shows by its cid', async () => {
-  const res = await post('/send/fax_line', { ...MAIL, inline_logo: true });
-  assert.deepEqual([res.status, await res.json()], [200, { sent: true, id: 'msg-1' }]);
-  assert.equal(calls[0].type, 'application/json');
-  const { attachments, html, ...mail } = JSON.parse(calls[0].body);
-  assert.deepEqual(attachments, [LOGO]);
-  assert.deepEqual(images(html), [INLINE_LOGO]);
-
-  // Nothing else about the email changes, and without the field it is the one it always was.
-  await post('/send/fax_line', MAIL);
-  const { html: without, ...before } = Object.fromEntries(new URLSearchParams(calls[1].body));
-  assert.deepEqual(images(without), [REMOTE_LOGO]);
-  assert.deepEqual(mail, before);
-  assert.equal(html, without.replace(REMOTE_LOGO, INLINE_LOGO));
+test('every product here carries its own logo in every lane, shown once, at 26 px', async () => {
+  for (const slug of INLINE_LOGOS.keys()) {
+    for (const lane of LANE_NAMES) {
+      if (slug === 'ops' && ['markdown', 'contact'].includes(lane)) continue; // these show none: see below
+      const { type, body, answer } = await mail(slug, lane);
+      const { attachments, html } = JSON.parse(body);
+      assert.equal(type, 'application/json');
+      assert.deepEqual(attachments, [logoOf(slug)], `${slug}, ${lane}`);
+      const [img, ...more] = images(html);
+      assert.deepEqual(more, [], `${slug}, ${lane}`);
+      assert.match(img, /src="cid:logo@mailer\.tgwab\.us"/);
+      assert.match(img, /width="26" height="26"/);
+      assert.deepEqual(html.match(/icon-192/g), null, 'nothing is left on the web');
+      // The form's answer has never had an id.
+      assert.deepEqual(answer, lane === 'contact' ? { sent: true } : { sent: true, id: 'msg-1' });
+    }
+  }
 });
 
-test('inline_logo beside a PDF: both go, on every attempt', async () => {
-  answers = [503];
-  const res = await post('/send/fax_line', { ...MAIL, inline_logo: true, attachments: [file()] });
-  assert.deepEqual(await res.json(), { sent: true, id: null });
-  assert.deepEqual(JSON.parse(calls[0].body).attachments, [
-    LOGO,
-    { filename: 'fax.pdf', contentType: 'application/pdf', encoding: 'base64', content: file().content },
-  ]);
-  assert.deepEqual(calls[1], calls[0]);
+// The requests this Worker made at 3fff7d9, before every product had a logo: type and body.
+const BEFORE = {
+  message: '340303b358999e226b902197264f5668fc848d1e93a23e84ac84edcf0a90448f',
+  markdown: '5e6c49cd38f7e0bf415319d2b73be622b4c17f87fed9df737b2565f39eca0013',
+  blocks: '97689be95da715ea742548a4b5b4bf4a59c75f41327122ea268e42b86898db65',
+  contact: '688aa94c2e0a54256fed2e70277ac4b8bd9828aa093828a9b711b0da768994fd',
+};
+const digest = ({ type, body }) => createHash('sha256').update(`${type}\n${body}`).digest('hex');
+
+test('a product with no logo here sends the bytes it always did, in every lane', async () => {
+  const now = {};
+  for (const lane of LANE_NAMES) now[lane] = digest(await mail('other', lane));
+  assert.deepEqual(now, BEFORE);
+});
+
+test('an email that shows no logo carries none: ops in its internal layout, and a brand override', async () => {
+  // Text that quotes the very tag does not count as showing it.
+  const tag = '<img src="cid:logo@mailer.tgwab.us">';
+  for (const [lane, extra] of [['markdown', { markdown: `\`${tag}\`\n` }], ['contact', { message: tag }]]) {
+    const ops = await mail('ops', lane, { ...extra, subject: tag });
+    assert.equal(ops.type, 'application/x-www-form-urlencoded');
+    assert.deepEqual(images(new URLSearchParams(ops.body).get('html')), []);
+  }
+
+  const before = globalThis.HTMLRewriter;
+  globalThis.HTMLRewriter = HTMLRewriter;
+  try {
+    const html = `<p>Sign in to Acme</p><img src="https://acme.test/logo.png">${tag}`;
+    const own = await mail('uploadwizard', 'message', {
+      message: undefined, brand_override: { html, text: 'Sign in', suppress_platform_wrapper: true },
+    }, { ...PRODUCT, white_label: true, transactional_only: true });
+    assert.equal(own.type, 'application/x-www-form-urlencoded');
+    assert.equal(new URLSearchParams(own.body).get('html'), html.replace(tag, '<img>'));
+  } finally {
+    globalThis.HTMLRewriter = before;
+  }
+});
+
+test('inline_logo, which the Fax Line still sends, changes nothing and is never an error', async () => {
+  for (const slug of ['fax_line', 'other']) {
+    for (const lane of LANE_NAMES) {
+      const without = await mail(slug, lane);
+      for (const inline_logo of [true, false, 'https://evil.example/x.png']) {
+        assert.deepEqual(await mail(slug, lane, { inline_logo }), without, `${slug}, ${lane}`);
+      }
+    }
+  }
+});
+
+// What the Fax Line really sends: its result email, with a copy of the pages or without. The house is
+// inside whether or not the caller asks for it.
+test('fax_line: a result email has the house inside, with no change to what the Fax Line sends', async () => {
+  const result = {
+    to: MAIL.to,
+    subject: 'Fax to (843) 555-0100: delivered',
+    message: [
+      'Your fax to (843) 555-0100 was delivered.', '',
+      'Time: 3:42 PM Eastern on Friday, December 25, 2026',
+      'Number: (843) 555-0100, from the subject',
+      'Pages: 2, from 1 file',
+    ].join('\n'),
+  };
+  // By its own bytes: a test that reads the logo from the map would pass with any picture.
+  const HOUSE = '1f42b67d83276af7b3381825752304a0da9e8533ddc2913ba73a41de34c15f62';
+  for (const asks of [{}, { inline_logo: true }]) {
+    for (const attachments of [undefined, [file({ filename: 'faxed-pages.pdf' })]]) {
+      calls = [];
+      assert.equal((await post('/send/fax_line', { ...result, ...asks, attachments })).status, 200);
+      const sent = JSON.parse(calls[0].body);
+      const [logo, ...rest] = sent.attachments;
+      assert.equal(createHash('sha256').update(Buffer.from(logo.content, 'base64')).digest('hex'), HOUSE);
+      assert.deepEqual([logo.cid, logo.contentDisposition], ['logo@mailer.tgwab.us', 'inline']);
+      assert.deepEqual(rest.map((a) => a.filename), attachments ? ['faxed-pages.pdf'] : []);
+      const [img, ...more] = images(sent.html);
+      assert.match(img, /src="cid:logo@mailer\.tgwab\.us"/);
+      assert.deepEqual(more, []);
+      assert.equal(sent.text, result.message);
+    }
+  }
 });
 
 test('every logo held here is a small PNG of 52 px', () => {
@@ -310,24 +407,5 @@ test('every logo held here is a small PNG of 52 px', () => {
     assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', slug);
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [52, 52], slug);
     assert.ok(png.length <= LOGO_BYTES, slug);
-  }
-});
-
-test('inline_logo is refused on any other product, and /contact sends none', async () => {
-  for (const inline_logo of [true, false, null, 'https://evil.example/x.png', { content: LOGO.content }]) {
-    await refused(await post('/send/other', { ...MAIL, inline_logo }), 400, 'inline_logo_not_allowed');
-  }
-  const form = { name: 'Jamie', email: 'jamie@example.com', message: 'Hello', turnstileToken: 'tok', inline_logo: true };
-  assert.equal((await post('/contact/fax_line', form, { headers: { Origin: 'https://fax.example' } })).status, 200);
-  assert.equal(calls[0].type, 'application/x-www-form-urlencoded');
-});
-
-test('inline_logo names no image, and goes only with message', async () => {
-  for (const inline_logo of [false, null, 1, 'true', 'https://evil.example/x.png', { content: LOGO.content }]) {
-    await refused(await post('/send/fax_line', { ...MAIL, inline_logo }), 400, 'bad_payload');
-  }
-  for (const other of [{ blocks: [{ type: 'text', body: 'x' }] }, { markdown: 'x' }, { brand_override: { html: 'x' } }]) {
-    const error = await refused(await post('/send/fax_line', { ...MAIL, inline_logo: true, ...other }), 400, 'bad_payload');
-    assert.match(error, /inline_logo/);
   }
 });

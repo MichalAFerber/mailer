@@ -52,9 +52,13 @@ beforeEach(() => {
       return { ok: true, status: 200, json: async () => ({ success: turnstileSuccess }) };
     }
     if (String(url).includes('api.forwardemail.net')) {
-      // Forward Email is called form-encoded (the shape its docs use).
-      emailContentTypes.push(opts.headers['Content-Type']);
-      emailCalls.push(Object.fromEntries(new URLSearchParams(opts.body)));
+      // Forward Email is called form-encoded (the shape its docs use), or with JSON when the
+      // email carries a file, as every one from a product with a logo does.
+      const type = opts.headers['Content-Type'];
+      emailContentTypes.push(type);
+      emailCalls.push(type === 'application/json'
+        ? JSON.parse(opts.body)
+        : Object.fromEntries(new URLSearchParams(opts.body)));
       return {
         ok: emailResponse.ok,
         status: emailResponse.status,
@@ -180,7 +184,9 @@ test('header injection is stripped from name, email, and subject', async () => {
 // --- Forward Email transport ------------------------------------------------
 
 test('Forward Email is called form-encoded so html is honoured', async () => {
-  const res = await contact(VALID);
+  // A product with no logo in src/logos.js; one that has it sends JSON.
+  const env = { ...makeEnv(), PRODUCTS: new FakeKV({ 'product:other': PRODUCT }) };
+  const res = await contact(VALID, { slug: 'other', env });
   assert.equal(res.status, 200);
   assert.equal(emailContentTypes[0], 'application/x-www-form-urlencoded');
   // Guard the documented transport shape. NOTE: JSON also works — the earlier
