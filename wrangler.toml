@@ -19,10 +19,15 @@ routes = [
   { pattern = "mailer.tgwab.us", custom_domain = true },
 ]
 
-# Low-volume Worker; full sampling costs little and keeps request logs for debugging /contact and /send.
+# Low-volume Worker; full sampling costs little and keeps our own log lines for debugging /contact and /send.
 [observability]
 enabled = true
 head_sampling_rate = 1
+
+# No request logs: they record every visitor's IP address (Michal, 2026-12-26). Our own log lines,
+# errors, and request counts stay. Set here because a deploy resets a value set by API.
+[observability.logs]
+invocation_logs = false
 
 # Per-product config, projected from the herald registry (D1) by
 # `notifyctl sync-mailer` -- public-safe fields only, never a webhook or key.
