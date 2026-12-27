@@ -10,8 +10,7 @@
 // whose icon changes needs a new one here. The house at sunset, for fax_line and mykk_foo, was drawn
 // that day from plain shapes. This repository is public: a picture goes in only if we may give out
 // copies of it with no credit. The viewers whose icon is from vscode-icons are left out for that
-// reason (CC BY-SA, or another company's mark), and so is the house that speedtest shows, which is
-// Icons8's.
+// reason (CC BY-SA, or another company's mark), and so is the house that speedtest shows (CC BY-ND).
 export const LOGO_BYTES = 10 * 1024;
 
 export const INLINE_LOGOS = new Map([
