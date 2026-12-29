@@ -42,6 +42,14 @@ NOTIFY_URL = "https://notify.tgwab.us"
 binding = "PRODUCTS"
 id = "4e28367a623542ae938ecb221adc7e3b"
 
+# Where POST /removed/:product hands an answer: one method, add(), which can keep an answer and cannot read
+# one. The binding is the authentication, so there is no token. Cloudflare refuses to deploy a binding to an
+# entrypoint that does not exist, so tgwab-admin must already export RemovalAnswers.
+[[services]]
+binding = "REMOVALS"
+service = "tgwab-admin"
+entrypoint = "RemovalAnswers"
+
 # Secrets -- set with `wrangler secret put <NAME>` (values live in a password
 # manager, never in this file):
 #   FORWARDEMAIL_API_KEY  ForwardEmail REST key (Basic auth)

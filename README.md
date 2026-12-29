@@ -3,7 +3,7 @@
 Class A — public, MIT. Outbound email worker for the herald notification
 platform. Live at `https://mailer.tgwab.us`.
 
-One tiny Cloudflare Worker, zero runtime dependencies, two jobs:
+One tiny Cloudflare Worker, zero runtime dependencies, three jobs:
 
 - **`POST /send/:product`** — the dead-simple programmatic email API.
   Authenticated callers (`X-Send-Token` or `Authorization: Bearer`) post
@@ -21,6 +21,8 @@ One tiny Cloudflare Worker, zero runtime dependencies, two jobs:
   `https://ipcow.com/api/contact`) is a **different surface**: it may check
   Turnstile locally and call `POST /send/:product` with a send token. Probing
   that URL cannot settle whether this Worker's allowlist runs.
+- **`POST /removed/:product`** — what someone answered when they removed a
+  browser extension and its site asked why. See [Removal answers](#removal-answers).
 - `GET /health`.
 
 ## How it works
@@ -124,7 +126,28 @@ registry can name an image. A product not in that file gets the logo on the web,
 Errors use the platform envelope `{error, code}` with machine-readable codes
 (`unauthorized`, `unknown_product`, `bad_payload`, `attachments_not_allowed`,
 `bad_attachment`, `attachment_too_large`, `turnstile_failed`, `origin_denied`,
-`email_upstream_failed`, `not_found`).
+`email_upstream_failed`, `not_saved`, `not_found`).
+
+## Removal answers
+
+When someone removes one of our browser extensions, Chrome opens a page on that product's site that
+asks one question. The page posts the answer here:
+
+```json
+{ "answer": "other", "comment": "I changed browsers.", "turnstileToken": "…" }
+```
+
+- `answer` is one of `not_needed`, `not_working`, `missing_feature`, `hard_to_use`, `too_paid`, and
+  `other`. `comment` is optional, and over 500 characters it is refused, never cut. Nothing else in
+  the body is read.
+- The checks, in order: the product is one of `REMOVAL_SLUGS` in `src/index.js` (`404 unknown_product`),
+  the Origin is on its allowlist (`403 origin_denied`), the body is as above (`400 bad_payload`), and
+  Turnstile accepts the token (`403 turnstile_failed`), with the same secret as the product's contact form.
+- The answer then goes to the admin Worker over the `REMOVALS` service binding, whose one method can
+  add an answer and cannot read one. `200 {"saved": true}` means it was kept; `503 not_saved` means it
+  was not: that Worker did not answer, or the product already has its 100 for the day.
+- No email is sent, and nobody is alerted. The visitor's IP address is not passed on, to Turnstile's
+  server check included, and nothing about an answer is logged.
 
 ## Admin directory (service binding, read-only)
 
@@ -301,7 +324,8 @@ Secrets (values live in Proton Pass, materialized via the herald repo's
 
 No storage. Form submissions are validated, HTML-escaped, checked against
 Turnstile, sent as email, and forgotten — nothing is logged beyond Cloudflare's
-standard worker logs.
+standard worker logs. A [removal answer](#removal-answers) is handed to the admin Worker, without the
+visitor's IP address, and forgotten here.
 
 ## Credits
 
