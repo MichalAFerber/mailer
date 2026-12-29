@@ -143,7 +143,7 @@ test('fixture: text part differs from source only by the §10 normalizations', a
   assert.ok(!text.includes('{bad}') && text.includes('[BAD]'), 'pill marker not normalized');
   assert.ok(!text.includes('{btn}'), '{btn} not stripped');
   assert.ok(text.includes('| Host | Age | Status |'), 'table row was wrapped or altered');
-  assert.ok(text.includes('[Open Gatus](https://gatus.thompsonblack.us)'), 'link syntax altered');
+  assert.ok(text.includes('[Open Gatus](https://gatus.tgwab.us)'), 'link syntax altered');
   assert.ok(!text.includes('<'), 'markup leaked into the text part');
 });
 

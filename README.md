@@ -1,7 +1,7 @@
 # mailer
 
 Class A — public, MIT. Outbound email worker for the herald notification
-platform. Live at `https://mailer.thompsonblack.us`.
+platform. Live at `https://mailer.tgwab.us`.
 
 One tiny Cloudflare Worker, zero runtime dependencies, two jobs:
 
@@ -150,7 +150,7 @@ const sent = await env.MAILER_DIRECTORY.feEmails(1);
 ```
 
 The binding is the authentication. No route, header, query parameter, or
-hostname reaches these methods: `mailer.thompsonblack.us` delivers to the
+hostname reaches these methods: `mailer.tgwab.us` delivers to the
 default export (`src/index.js`), which never imports `src/directory.js`. The
 entrypoint has these four methods and no `fetch`. Each is a read: one `GET` to
 Forward Email, a `list` and `get` on the `PRODUCTS` KV, or, for `feEmails`, both.
@@ -290,7 +290,7 @@ is thrown as it came.
 
 ```bash
 npm ci && npm test    # node --test; the sanitizer tests need html-rewriter-wasm
-npx wrangler deploy   # TGWAB account, mailer.thompsonblack.us
+npx wrangler deploy   # TGWAB account, mailer.tgwab.us
 ```
 
 Secrets (values live in Proton Pass, materialized via the herald repo's
